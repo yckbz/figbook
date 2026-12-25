@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import List, Optional, Sequence
 
 from .png import same_picture
-from .privacy import hide_paths, outside_paths
+from .privacy import hide_paths_in_bytes, outside_paths
 from .project import DRAFTS, make_drafts_folder
 from .record import REQUIRED, Figure, field_label, is_inside
 from .tables import is_table, read_table
@@ -56,16 +56,7 @@ def stage(figure: Figure, target: Path, names: List[str]) -> None:
             raise ValueError(f"refusing to copy a file from outside the figure folder: {name}")
         copy = target / name
         copy.parent.mkdir(parents=True, exist_ok=True)
-        copy.write_bytes(_hidden((figure.folder / name).read_bytes()))
-
-
-def _hidden(raw: bytes) -> bytes:
-    if b"/" not in raw and b"\\" not in raw:
-        return raw
-    try:
-        return hide_paths(raw.decode("utf-8")).encode("utf-8")
-    except UnicodeDecodeError:      # a binary file
-        return raw
+        copy.write_bytes(hide_paths_in_bytes((figure.folder / name).read_bytes()))
 
 
 def _incomplete(figure: Figure) -> List[str]:

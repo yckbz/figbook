@@ -14,16 +14,27 @@ PLACEHOLDER = "RAW_DATA"
 
 _SYSTEM = r"(?!/(?:usr|bin|etc|opt|dev|System|Library|Applications)/)"
 _PART = r"[^/\\\s'\"`<>|,;:，；：、（）()]+"
-_UNIX = rf"(?<![\w./~\\-])(?:~/|{_SYSTEM}/{_PART}/)(?:{_PART}/)*({_PART})/?"
+_LOGIN = r"(?:[\w.-]+@[\w.-]+:)?"                          # ann@login.hpc.edu:/home/ann/...
+_UNIX = rf"{_LOGIN}(?<![\w./~\\-])(?:~/|{_SYSTEM}/{_PART}/)(?:{_PART}/)*({_PART})/?"
 _WINDOWS = rf"(?<![A-Za-z])[A-Za-z]:[\\/]+(?:{_PART}[\\/]+)+({_PART})"
 # A quoted path may contain spaces, so it is replaced as a whole
-_QUOTED = (rf"(?P<quote>['\"])(?:~/|{_SYSTEM}/[^/'\"\n]+/|[A-Za-z]:[\\/]+)"
+_QUOTED = (rf"(?P<quote>['\"]){_LOGIN}(?:~/|{_SYSTEM}/[^/'\"\n]+/|[A-Za-z]:[\\/]+)"
            r"(?:[^'\"\n]*[/\\])?([^/\\'\"\n]+)[/\\]?(?P=quote)")
 _PATH = re.compile(rf"{_QUOTED}|{_UNIX}|{_WINDOWS}")
 
 
 def hide_paths(text: str) -> str:
     return _PATH.sub(_placeholder, text)
+
+
+def hide_paths_in_bytes(raw: bytes) -> bytes:
+    """The same for the content of a file. Binary files are returned as they are."""
+    if b"\0" in raw:
+        return raw
+    try:
+        return hide_paths(raw.decode("utf-8")).encode("utf-8")
+    except UnicodeDecodeError:          # another encoding: latin-1 keeps every byte
+        return hide_paths(raw.decode("latin-1")).encode("latin-1")
 
 
 def outside_paths(text: str) -> List[Tuple[int, str]]:

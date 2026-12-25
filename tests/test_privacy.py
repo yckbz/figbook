@@ -1,6 +1,6 @@
 import unittest
 
-from figbook.privacy import hide_paths, outside_paths
+from figbook.privacy import hide_paths, hide_paths_in_bytes, outside_paths
 
 
 class HidePaths(unittest.TestCase):
@@ -20,6 +20,15 @@ class HidePaths(unittest.TestCase):
 
     def test_quoted_paths_may_contain_spaces(self):
         self.check('open("/Users/ann/My Data/a b.csv")', 'open("RAW_DATA/a b.csv")')
+
+    def test_logins_go_with_the_path(self):
+        self.check("scp ann@login.hpc.edu:/home/ann/run/a.npz .", "scp RAW_DATA/a.npz .")
+        self.check("'ann@hpc:~/run/a.npz'", "'RAW_DATA/a.npz'")
+
+    def test_files_in_other_encodings_and_binary_files(self):
+        self.assertEqual(hide_paths_in_bytes("# \u6570\u636e /home/ann/run/a.npz\n".encode("gbk")),
+                         "# \u6570\u636e RAW_DATA/a.npz\n".encode("gbk"))
+        self.assertEqual(hide_paths_in_bytes(b"\0/home/ann/run/x"), b"\0/home/ann/run/x")
 
     def test_format_fields_in_the_name_survive(self):
         self.check('f"/home/ann/run/{p}_w{k}.npz"', 'f"RAW_DATA/{p}_w{k}.npz"')

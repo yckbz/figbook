@@ -108,11 +108,11 @@ class Check(unittest.TestCase):
     def test_stage_hides_paths_in_text_and_keeps_binary_files(self):
         make_figure(self.folder)
         (self.folder / "notes.txt").write_text("from /home/ann/run/raw.npz\n", encoding="utf-8")
-        (self.folder / "raw.bin").write_bytes(b"\xff\xfe/home/ann/run/x")
+        (self.folder / "raw.bin").write_bytes(b"\0/home/ann/run/x")
         [figure] = read_figures(self.folder)
         stage(figure, self.root / "copy", ["notes.txt", "raw.bin"])
         self.assertEqual((self.root / "copy/notes.txt").read_text(encoding="utf-8"), "from RAW_DATA/raw.npz\n")
-        self.assertEqual((self.root / "copy/raw.bin").read_bytes(), b"\xff\xfe/home/ann/run/x")
+        self.assertEqual((self.root / "copy/raw.bin").read_bytes(), b"\0/home/ann/run/x")
 
     def test_stage_refuses_names_that_leave_the_folder(self):
         make_figure(self.folder)
