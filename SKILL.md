@@ -48,9 +48,10 @@ One block per plotting script. Only origin and method: no results, interpretatio
 - **Figure**: picture names without suffix; several if one script draws several.
 - **Raw data**: machine and full path, as `hpc1:/data/...`; exports hide both. Elsewhere in the README and in comments write "the server" instead of its name. Never copy raw data into the folder.
 - **Plot data**: every file the plotting script reads, helper modules included. Names with spaces or brackets go in backticks.
-- **Method**: filters with counts before and after, what n counts, what centre and error bars show, tests, smoothing, normalisation, units. Take this from the code that ran, not from memory.
+- **Method**: filters with counts before and after, what n counts, what centre and error bars show, tests, smoothing, normalisation, units. Take this from the code that ran and from the readme or file header that comes with the raw data, not from memory. Write down what those say about how the numbers were made, such as where weights come from or how many seeds were averaged; do not just refer to them, because the server may be out of reach later.
+- **Model**: which model or checkpoint each name in the figure stands for, what it was trained on, and whether it is a single model or the mean of several seeds. Leave this line out only if no model is involved.
 - **Redraw**: runs inside the folder. If plain `python` lacks the packages, use the full path of the right one. For hand-made figures write `none (assembled in Illustrator)`.
-- Optional: **Model** (which model or checkpoint each name in the figure stands for), **Extraction**, **Environment**.
+- Optional: **Extraction**, **Environment**.
 - Write "unknown" (不清楚) for whatever you cannot establish, and tell the user. Never guess.
 
 ## Figure numbers
