@@ -141,14 +141,16 @@ def _redraw(figure: Figure, compare: Path, passed_before: Callable[[], bool], dr
             result.problems += [_leave(figure, picture, change, workspace, compare)
                                 for picture, change in different.items()]
         best = Figure(figure.folder if result.aged else workspace, figure.fields)
-        for name in (name for picture in figure.pictures for name in best.picture_files(picture)) if drawn else ():
-            _copy(best.folder / name, drawn / name)
+        if drawn:
+            for name in (name for picture in figure.pictures for name in best.picture_files(picture)):
+                _copy(best.folder / name, drawn / name)
         return result
 
 
 def _not_drawn(figure: Figure, picture: str, workspace: Path) -> List[str]:
     """Only PNG files can be compared, so every other format must at least come from the script."""
-    return [f"{name} is not drawn by the redraw command, so it may be out of date: let the script write it, or delete it"
+    return [f"{name} is not drawn by the redraw command, so it may be out of date: "
+            "let the script write it, or delete it"
             for name in figure.picture_files(picture) if not (workspace / name).is_file()]
 
 

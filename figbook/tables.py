@@ -60,7 +60,8 @@ def _read_delimited(delimiter: str) -> Callable[[str], Table]:
         """The first row holds the column names, or the comment line right above it does when it is
         a row of data, as in files written by numpy.savetxt."""
         above, body = _split_comments(text.splitlines(keepends=True))
-        if body and delimiter not in body[0] and len(body[0].split()) > 1 and all(map(is_number, _cells(body[0].split()))):
+        spaced = _cells(body[0].split()) if body and delimiter not in body[0] else []
+        if len(spaced) > 1 and all(map(is_number, spaced)):
             return _read_spaced(text)
         lines_read = [_cells(row) for row in csv.reader(body, delimiter=delimiter) if row]
         rows = [row for row in lines_read if not row[0].startswith("# ")]
