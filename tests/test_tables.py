@@ -79,6 +79,18 @@ class ReadTable(unittest.TestCase):
         table = self.read("a.dat", "# gas ratio\nCO,H2 1,5\nCO2 2,5\n")
         self.assertEqual((table.columns, table.rows), (["gas", "ratio"], [["CO,H2", "1,5"], ["CO2", "2,5"]]))
 
+    def test_typeset_minus_signs_are_read_as_minus(self):
+        self.assertEqual(self.read("a.dat", "# name e\nA −1234.5\nB -1\nC 1e−5\n").rows,
+                         [["A", "-1234.5"], ["B", "-1"], ["C", "1e-5"]])
+        self.assertEqual(self.read("a.csv", "name,e\nA,−1.5\n").rows, [["A", "-1.5"]])
+        self.assertEqual(self.read("a.csv", "# x y\n−1 −2\n").rows, [["-1", "-2"]])
+        table = self.read("a.csv", "−1,−2\n−3,4\n")
+        self.assertEqual(len(table.rows), 2)
+        self.assertIn("has no column names", table.problem)
+
+    def test_other_text_keeps_its_minus_sign(self):
+        self.assertEqual(self.read("a.csv", "name,n\nCO2 −1 e−,1\n−,2\n").rows, [["CO2 −1 e−", "1"], ["−", "2"]])
+
     def test_unreadable_text_is_reported(self):
         self.assertIn("neither UTF-8 nor GBK", self.read("a.csv", "x,y\n1,2\n".encode("utf-16")).problem)
 

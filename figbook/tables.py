@@ -11,6 +11,7 @@ from . import FigError
 from .textfile import read_text
 
 _NUMBER = re.compile(r"^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$")
+_TYPESET_MINUS = "\u2212"
 
 
 @dataclass
@@ -44,7 +45,7 @@ def _read_spaced(text: str) -> Table:
     above, body = _split_comments(lines)
     if body and _is_comma_separated(body[0]):
         return _read_delimited(",")(text)
-    rows = [line.split() for line in body if not line.startswith("#")]
+    rows = [_cells(line.split()) for line in body if not line.startswith("#")]
     below = [_comment(line) for line in body if line.startswith("#")]
     if above and rows and len(above[-1].split()) == len(rows[0]):
         return Table(above[-1].split(), rows, above[:-1] + below)
@@ -59,9 +60,9 @@ def _read_delimited(delimiter: str) -> Callable[[str], Table]:
         """The first row holds the column names, or the comment line right above it does when it is
         a row of data, as in files written by numpy.savetxt."""
         above, body = _split_comments(text.splitlines(keepends=True))
-        if body and delimiter not in body[0] and len(body[0].split()) > 1 and all(map(is_number, body[0].split())):
+        if body and delimiter not in body[0] and len(body[0].split()) > 1 and all(map(is_number, _cells(body[0].split()))):
             return _read_spaced(text)
-        lines_read = [row for row in csv.reader(body, delimiter=delimiter) if row]
+        lines_read = [_cells(row) for row in csv.reader(body, delimiter=delimiter) if row]
         rows = [row for row in lines_read if not row[0].startswith("# ")]
         below = [_comment(delimiter.join(row)) for row in lines_read if row[0].startswith("# ")]
         names = [name.strip() for name in above[-1].split(delimiter)] if above else []
@@ -71,6 +72,13 @@ def _read_delimited(delimiter: str) -> Callable[[str], Table]:
             return Table(rows[0], rows[1:], above + below)
         return _nameless(rows, above + below, "add a row with the {} names above the first row of data")
     return read
+
+
+def _cells(row: List[str]) -> List[str]:
+    """Numbers copied from a manuscript can have the minus sign of typeset text, which neither Excel
+    nor most programs accept. They get an ordinary one; any other text stays as it is."""
+    return [cell if _TYPESET_MINUS not in cell or not is_number(cell.replace(_TYPESET_MINUS, "-"))
+            else cell.replace(_TYPESET_MINUS, "-") for cell in row]
 
 
 def _names_columns(names: List[str], first: List[str]) -> bool:
