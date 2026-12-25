@@ -7,7 +7,7 @@ description: Keeps research figures traceable and reproducible. Figures are draw
 
 Every figure the user keeps must be redrawable from its own folder, and its README must say where the data came from and how the numbers were computed. Follow these conventions quietly: do not explain them or ask about them while the user is just exploring data.
 
-The tool is `python3 "${CLAUDE_SKILL_DIR}/fig.py"`, written `fig.py` below. Run it from the top folder of the project, the one that holds `figures.txt` or the figure folders. It needs only Python 3.9+ and git.
+The tool is `python3 "${CLAUDE_SKILL_DIR}/fig.py"`, written `fig.py` below. Run it from the top folder of the project, the one that holds `figures.txt` or the figure folders. It needs only Python 3.9+ and git. This page is all you need to use it: do not read the source or work out beforehand whether `save` will accept a figure. Just run it; when `save` or `export` fails, it says what to fix and leaves the figure folders as they were.
 
 ## Drawing and revising
 
