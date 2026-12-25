@@ -38,6 +38,12 @@ class HidePaths(unittest.TestCase):
         self.check("服务器my_hpc:/lab7/ann/x.npz", "服务器RAW_DATA/x.npz")
         self.unchanged("http://localhost:8080/a/b", "来源:x/y/z")
 
+    def test_home_folders_do_not_leave_the_user_name(self):
+        self.check("cd /home/ann", "cd RAW_DATA")
+        self.check("ROOT = '/public1/home/ann/'", "ROOT = 'RAW_DATA'")
+        self.check("在 /Users/ann目录下", "在 RAW_DATA目录下")
+        self.check(r"cd C:\Users\ann", "cd RAW_DATA")
+
     def test_logins_go_with_the_path(self):
         self.check("scp ann@login.hpc.edu:/home/ann/run/a.npz .", "scp RAW_DATA/a.npz .")
         self.check("'ann@hpc:~/run/a.npz'", "'RAW_DATA/a.npz'")

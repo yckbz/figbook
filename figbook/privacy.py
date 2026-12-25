@@ -99,5 +99,7 @@ def _opens_string(text: str, quote: int) -> bool:
 
 def _hidden(match: "re.Match[str]") -> str:
     quote = match["quote"] or ""
-    name = re.split(r"[/\\]", match["quoted"] or match["plain"])[-1]
+    *folders, name = re.split(r"[/\\]+", match["quoted"] or match["plain"])
+    if folders[-1].lower() in ("home", "users"):
+        return quote + PLACEHOLDER + re.sub(r"^[\w.-]+", "", name, flags=re.ASCII) + quote     # a user name
     return f"{quote}{PLACEHOLDER}/{name}{quote}"
