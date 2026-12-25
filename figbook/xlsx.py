@@ -40,7 +40,7 @@ class Sheet:
 
 
 def write_workbook(path: Path, sheets: Sequence[Sheet]) -> None:
-    names = _sheet_names([sheet.name for sheet in sheets])
+    names = sheet_names([sheet.name for sheet in sheets])
     numbers = range(1, len(sheets) + 1)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as book:
         book.writestr("[Content_Types].xml", _XML + (
@@ -104,11 +104,12 @@ def _column_letters(index: int) -> str:
     return letters
 
 
-def _sheet_names(names: Sequence[str]) -> List[str]:
-    """Names that Excel accepts: at most 31 characters, no special ones, no two alike."""
+def sheet_names(names: Sequence[str]) -> List[str]:
+    """Names that Excel accepts: at most 31 characters, no special ones, no two alike. Names that
+    are acceptable already are returned as they are."""
     accepted: List[str] = []
     for name in names:
-        base = _NOT_IN_NAMES.sub("_", name).strip("' ")[:31] or "Sheet"
+        base = _NOT_IN_NAMES.sub("_", name)[:31].strip("' ") or "Sheet"
         candidate, count = base, 1
         while candidate.lower() in (other.lower() for other in accepted):
             count += 1

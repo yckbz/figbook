@@ -1,0 +1,128 @@
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from figbook import FigError
+from figbook.export import export
+from figbook.history import History
+
+from .drawing import make_figure, png, script
+from .reading import read_workbook
+
+
+class Export(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.target = self.root / "fig-export/2026-01-02"
+
+    def numbers(self, text):
+        (self.root / "figures.txt").write_text(text, encoding="utf-8")
+
+    def files(self):
+        return sorted(p.relative_to(self.target).as_posix() for p in self.target.rglob("*") if p.is_file())
+
+    def text(self, name):
+        return (self.target / name).read_text(encoding="utf-8")
+
+    def test_complete_package(self):
+        make_figure(self.root / "data/a")
+        make_figure(self.root / "data/b", points="x,y\n5,6\n", Model="iter6 | 4 seeds")
+        self.numbers("Fig 1a = data/a/curve\nFig 1b,c = data/b/curve\nSI Fig 2 = data/a/curve\n")
+        exported = export(self.root, self.target)
+        self.assertEqual((exported.pictures, exported.notices), (3, []))
+        self.assertEqual(self.files(), [
+            "README.md",
+            "code/Fig1a_SIFig2/README.md", "code/Fig1a_SIFig2/plot.py", "code/Fig1a_SIFig2/points.csv",
+            "code/Fig1bc/README.md", "code/Fig1bc/plot.py", "code/Fig1bc/points.csv",
+            "figures/Fig1a.png", "figures/Fig1bc.png", "figures/SIFig2.png",
+            "source_data/Fig1.xlsx", "source_data/SIFig2.xlsx"])
+        book = read_workbook(self.target / "source_data/Fig1.xlsx")
+        self.assertEqual(list(book), ["Contents", "a points", "bc points"])
+        self.assertEqual(book["bc points"], [{"A": "x", "B": "y"}, {"A": 5, "B": 6}])
+        self.assertIn("| Fig 1b,c | code/Fig1bc | `", self.text("README.md"))
+        self.assertIn("iter6 \\| 4 seeds", self.text("README.md"))
+
+    def test_package_redraws_somewhere_else(self):
+        make_figure(self.root / "data/a")
+        self.numbers("Fig 1 = data/a/curve\n")
+        export(self.root, self.target)
+        with tempfile.TemporaryDirectory() as temp:
+            moved = Path(temp) / "moved"
+            self.target.rename(moved)
+            subprocess.run([sys.executable, "plot.py"], cwd=moved / "code/Fig1", check=True)
+            self.assertEqual((moved / "code/Fig1/curve.png").read_bytes(), (moved / "figures/Fig1.png").read_bytes())
+
+    def test_internal_paths_do_not_leave(self):
+        folder = self.root / "a"
+        make_figure(folder, Extraction="pull.py, run on the server", Environment="/home/ann/envs/plot/bin/python 3.11")
+        (folder / "pull.py").write_text("raw = '/home/ann/secret/raw.npz'\n", encoding="utf-8")
+        (folder / "points.csv").write_text("# from /home/ann/secret/raw.npz\nx,y\n1,2\n3,4\n", encoding="utf-8")
+        (folder / "plot.py").write_text(script().replace("open('points.csv')", "list(open('points.csv'))[1:]"))
+        self.numbers("Fig 1 = a/curve\n")
+        export(self.root, self.target)
+        for name in self.files():
+            self.assertNotIn(b"/home/ann", (self.target / name).read_bytes(), name)
+        contents = read_workbook(self.target / "source_data/Fig1.xlsx")["Contents"]
+        self.assertEqual(contents[1], {"A": "points", "C": "points.csv", "D": "from RAW_DATA/raw.npz"})
+        readme = self.text("code/Fig1/README.md")
+        self.assertIn(f"- Redraw: {Path(sys.executable).name} plot.py\n", readme)
+        self.assertIn("- Raw data: hpc1:RAW_DATA/raw.npz\n", readme)
+
+    def test_every_problem_is_listed_and_nothing_is_written(self):
+        make_figure(self.root / "a")
+        make_figure(self.root / "b")
+        for name in ("a", "b"):
+            (self.root / name / "plot.py").write_text(script(scale=5))
+        self.numbers("Fig 1a = a/curve\nFig 1b = b/curve\n")
+        with self.assertRaises(FigError) as caught:
+            export(self.root, self.target)
+        self.assertIn("a: curve differs", str(caught.exception))
+        self.assertIn("b: curve differs", str(caught.exception))
+        self.numbers("Fig 1a = a/curve\nFig 1A = b/curve\nFig 2 = c/x\n")
+        with self.assertRaisesRegex(FigError, "(?s)line 2: Fig 1A is already used on line 1.*c/x is not registered"):
+            export(self.root, self.target)
+        self.assertFalse(self.target.parent.exists())
+        self.assertFalse((self.root / ".fighistory").exists())
+
+    def test_hand_made_figures_and_other_data_formats(self):
+        folder = self.root / "scheme"
+        make_figure(folder, Redraw="无（PPT 拼图）", **{"Plot data": "photo.png"})
+        (folder / "photo.png").write_bytes(png([[1]]))
+        (folder / "curve.pdf").write_bytes(b"%PDF")
+        self.numbers("Fig 1 = scheme/curve\n")
+        exported = export(self.root, self.target)
+        self.assertEqual(self.files(), ["README.md", "code/Fig1/README.md", "code/Fig1/photo.png", "figures/Fig1.pdf"])
+        self.assertIn("photo.png is not a table", exported.notices[0])
+        self.assertIn("Chinese text to translate before submission: README.md, code/Fig1/README.md", exported.notices[1])
+
+    def test_table_too_long_for_excel_becomes_csv(self):
+        make_figure(self.root / "a")
+        self.numbers("Fig 1a = a/curve\n")
+        with mock.patch("figbook.xlsx.MAX_ROWS", 2):
+            export(self.root, self.target)
+        self.assertEqual(self.text("source_data/Fig1_a_points.csv"), "x,y\n1,2\n3,4\n")
+        book = read_workbook(self.target / "source_data/Fig1.xlsx")
+        self.assertEqual(book["Contents"][1]["A"], "Fig1_a_points.csv")
+
+    def test_exported_state_is_kept_in_the_history(self):
+        make_figure(self.root / "a")
+        self.numbers("Fig 1 = a/curve\n")
+        export(self.root, self.target)
+        self.assertEqual([v.note for v in History(self.root).versions(self.root / "a")], ["exported in 2026-01-02"])
+        tags = subprocess.run(["git", f"--git-dir={self.root}/.fighistory", "tag"], capture_output=True, text=True).stdout
+        self.assertEqual(tags, "export-2026-01-02\n")
+
+    def test_missing_table_of_numbers_and_existing_target(self):
+        with self.assertRaisesRegex(FigError, "has no figures yet"):
+            export(self.root, self.target)
+        with self.assertRaisesRegex(FigError, "already exists"):
+            export(self.root, self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
