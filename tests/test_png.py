@@ -22,6 +22,11 @@ class SamePicture(unittest.TestCase):
         self.assertFalse(self.same(png([[0, 9]]), png([[0, 8]])))
         self.assertFalse(self.same(png([[0, 9]]), png([[0], [9]])))
 
+    def test_damaged_file_differs_from_a_good_one(self):
+        good = png([[0, 9] * 50] * 20)
+        for length in range(len(good) - 24):          # cut anywhere before the end of the pixels
+            self.assertFalse(self.same(good[:length], good))
+
     def test_file_that_is_not_a_png(self):
         self.assertFalse(self.same(png([[0]]), b"not a picture"))
 

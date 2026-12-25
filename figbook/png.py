@@ -29,4 +29,7 @@ def _content(path: Path) -> Tuple[bytes, bytes]:
         elif kind == b"IDAT":
             pixels += body
         position += length + 12
-    return header, zlib.decompress(pixels)
+    try:
+        return header, zlib.decompress(pixels)
+    except zlib.error:                  # damaged, so it equals no other picture
+        return b"", raw
