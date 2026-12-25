@@ -2,6 +2,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -100,6 +101,28 @@ class Versions(unittest.TestCase):
             self.history.save(self.root / "a", ["README.md", "p.dat"], "first")
             self.history.extract(self.root / "a", self.history.versions(self.root / "a")[0], self.root / "out")
         self.assertEqual((self.root / "out/p.dat").read_bytes(), (self.root / "a/p.dat").read_bytes())
+
+    def test_change_that_leaves_size_and_time_stamp_alone(self):
+        # Two drafts written within one second, on a system or network drive that tells git no more
+        self.write("home/.gitconfig", "[core]\n\tcheckStat = minimal\n\ttrustctime = false\n")
+        with mock.patch.dict(os.environ, {"HOME": str(self.root / "home")}):
+            for text in ("1", "2"):
+                self.write("a/README.md", text)
+                os.utime(self.root / "a/README.md", (1_700_000_000, 1_700_000_000))
+                self.assertEqual(self.history.save(self.root / "a", ["README.md"], text), ["README.md"])
+
+    def test_several_saves_at_the_same_time(self):
+        folders = [self.root / f"fig{i}" for i in range(8)]
+        for folder in folders:
+            self.write(f"{folder.name}/README.md", folder.name)
+        with ThreadPoolExecutor(8) as pool:
+            changed = list(pool.map(lambda folder: History(self.root).save(folder, ["README.md"], "x"), folders))
+        self.assertEqual(changed, [["README.md"]] * 8)
+        for folder in folders:
+            [version] = self.history.versions(folder)
+            self.history.extract(folder, version, self.root / "out" / folder.name)
+            self.assertEqual(self.read(f"out/{folder.name}/README.md"), folder.name)
+            self.assertEqual(self.history.save(folder, ["README.md"], "again"), [])
 
     def test_mark_keeps_the_figure_numbers(self):
         self.write("figures.txt", "Fig 1 = a/x\n")

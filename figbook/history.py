@@ -10,13 +10,19 @@ import io
 import os
 import subprocess
 import tarfile
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, List
+from typing import Iterable, Iterator, List
 
 from . import FigError
 from .project import HISTORY, NUMBERS
 from .record import README
+
+try:
+    import fcntl
+except ImportError:         # Windows
+    fcntl = None
 
 _SETTINGS = {
     "user.name": "figbook",
@@ -49,16 +55,16 @@ class History:
     def save(self, folder: Path, names: Iterable[str], note: str) -> List[str]:
         """Save exactly these files as the new version of a folder. Returns what changed since the
         last version; when nothing did, no version is added."""
-        self._create()
         where = self._relative(folder)
         wanted = [f"{where}/{name}" for name in names]
-        dropped = [path for path in self._own_files(where) if path not in wanted]
-        if dropped:
-            self._git("rm", "-q", "--cached", "--", *dropped)
-        self._git("add", "--force", "--", *wanted)
-        changed = self._git("diff", "--cached", "--name-only", "--no-renames", "-z", "--", where)
-        if changed:
-            self._commit(note, f"Folder: {where}")
+        with self._changing():
+            dropped = [path for path in self._own_files(where) if path not in wanted]
+            if dropped:
+                self._git("rm", "-q", "--cached", "--", *dropped)
+            self._git("add", "--force", "--", *wanted)
+            changed = self._git("diff", "--cached", "--name-only", "--no-renames", "-z", "--", where)
+            if changed:
+                self._commit(note, f"Folder: {where}")
         return [os.path.relpath(path, where) for path in changed.split("\0") if path]
 
     def versions(self, folder: Path) -> List[Version]:
@@ -87,11 +93,11 @@ class History:
 
     def mark(self, name: str) -> None:
         """Tag the present state of all figures and of figures.txt, e.g. when exporting."""
-        self._create()
-        if (self.root / NUMBERS).is_file():
-            self._git("add", "--force", "--", NUMBERS)
-        self._commit(name)
-        self._git("tag", "--force", name)
+        with self._changing():
+            if (self.root / NUMBERS).is_file():
+                self._git("add", "--force", "--", NUMBERS)
+            self._commit(name)
+            self._git("tag", "--force", name)
 
     def _own_files(self, where: str, commit: str = "") -> List[str]:
         """Saved files of a folder, without those of figure folders nested inside it."""
@@ -108,17 +114,34 @@ class History:
     def _relative(self, folder: Path) -> str:
         return Path(os.path.relpath(folder, self.root)).as_posix()
 
+    @contextmanager
+    def _changing(self) -> Iterator[None]:
+        """Let one process at a time change the history: an agent may save several figures at once."""
+        self._git_dir.mkdir(exist_ok=True)
+        # Keeps the history out of the user's own repository
+        (self._git_dir / ".gitignore").write_text("*\n", encoding="utf-8")
+        with open(self._git_dir / "figbook.lock", "w") as lock:         # closing it releases the lock
+            if fcntl:
+                with suppress(OSError):         # a drive without locks: git itself refuses what collides
+                    fcntl.flock(lock, fcntl.LOCK_EX)
+            if not self._exists():
+                self._create()
+            # git skips files whose size and time stamp it knows. Time stamps can be equal by accident,
+            # above all on network drives, so start from an index without any: contents get compared.
+            self._git("read-tree", "HEAD" if self._has_commits() else "--empty")
+            yield
+
     def _create(self) -> None:
-        if not self._git_dir.is_dir():
-            self._git("init", "--quiet")
-            # Keeps the history out of the user's own repository
-            (self._git_dir / ".gitignore").write_text("*\n", encoding="utf-8")
-            attributes = self._git_dir / "info" / "attributes"
-            attributes.parent.mkdir(exist_ok=True)
-            attributes.write_text(_ATTRIBUTES, encoding="utf-8")
+        attributes = self._git_dir / "info" / "attributes"
+        attributes.parent.mkdir(exist_ok=True)
+        attributes.write_text(_ATTRIBUTES, encoding="utf-8")
+        self._git("init", "--quiet")
+
+    def _exists(self) -> bool:
+        return (self._git_dir / "HEAD").is_file()
 
     def _has_commits(self) -> bool:
-        return self._git_dir.is_dir() and bool(self._git("rev-list", "--all", "--max-count=1"))
+        return self._exists() and bool(self._git("rev-list", "--all", "--max-count=1"))
 
     def _git(self, *arguments: str) -> str:
         return self._git_bytes(*arguments).decode("utf-8", errors="replace")
