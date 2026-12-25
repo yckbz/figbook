@@ -21,12 +21,18 @@ def check_all(root: Path, figures: Sequence[Figure], drawn: Optional[Path] = Non
 
     With `drawn`, the freshly drawn pictures are collected there under the path of their folder.
     """
-    def problems_of(figure: Figure) -> List[str]:
-        where = Path(os.path.relpath(figure.folder, root)).as_posix()
-        compare = root / DRAFTS / "redrawn" / where.replace("/", "_")
-        return [f"{where}: {problem}" for problem in check(figure, compare, drawn and drawn / where)]
+    def where(figure: Figure) -> str:
+        return Path(os.path.relpath(figure.folder, root)).as_posix()
 
-    shutil.rmtree(root / DRAFTS / "redrawn", ignore_errors=True)       # from an earlier check
+    def compare(figure: Figure) -> Path:
+        return root / DRAFTS / "redrawn" / where(figure).replace("/", "_")
+
+    def problems_of(figure: Figure) -> List[str]:
+        found = check(figure, compare(figure), drawn and drawn / where(figure))
+        return [f"{where(figure)}: {problem}" for problem in found]
+
+    for figure in figures:
+        shutil.rmtree(compare(figure), ignore_errors=True)       # from an earlier check
     with ThreadPoolExecutor(max_workers=4) as pool:
         problems = [problem for found in pool.map(problems_of, figures) for problem in found]
     if (root / DRAFTS).is_dir():
