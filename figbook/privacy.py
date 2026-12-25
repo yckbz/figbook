@@ -3,6 +3,7 @@
 This serves two purposes: exported files do not reveal servers or home directories, and a script
 that reads data outside its folder fails when it is redrawn. Replacing too much is harmless here,
 missing a path is not, so every path of three or more levels goes, except system directories.
+Temporary folders are not exempt: data left there will not exist the next time.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from typing import List, Tuple
 
 PLACEHOLDER = "RAW_DATA"
 
-_SYSTEM = r"(?!/(?:usr|bin|etc|opt|tmp|dev|var|System|Library|Applications)/)"
+_SYSTEM = r"(?!/(?:usr|bin|etc|opt|dev|System|Library|Applications)/)"
 _PART = r"[^/\\\s'\"`<>|,;:，；：、（）()]+"
 _UNIX = rf"(?<![\w./~\\-])(?:~/|{_SYSTEM}/{_PART}/)(?:{_PART}/)*({_PART})/?"
 _WINDOWS = rf"(?<![A-Za-z])[A-Za-z]:[\\/]+(?:{_PART}[\\/]+)+({_PART})"

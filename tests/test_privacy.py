@@ -14,6 +14,10 @@ class HidePaths(unittest.TestCase):
         self.check("open('~/data/a.csv')", "open('RAW_DATA/a.csv')")
         self.check("on hpc1:/scratch/grp/tcga/clin.h5", "on hpc1:RAW_DATA/clin.h5")
 
+    def test_temporary_folders_are_outside_data(self):
+        self.check("read('/tmp/a.csv')", "read('RAW_DATA/a.csv')")
+        self.check("read('/var/folders/x1/T/a.csv')", "read('RAW_DATA/a.csv')")
+
     def test_quoted_paths_may_contain_spaces(self):
         self.check('open("/Users/ann/My Data/a b.csv")', 'open("RAW_DATA/a b.csv")')
 
