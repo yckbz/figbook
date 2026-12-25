@@ -71,7 +71,8 @@ class Export(unittest.TestCase):
         self.assertEqual(contents[1], {"A": "points", "C": "points.csv", "D": "from RAW_DATA/raw.npz"})
         readme = self.text("code/Fig1/README.md")
         self.assertIn(f"- Redraw: {Path(sys.executable).name} plot.py\n", readme)
-        self.assertIn("- Raw data: hpc1:RAW_DATA/raw.npz\n", readme)
+        self.assertIn("- Raw data: RAW_DATA/raw.npz\n", readme)
+        self.assertNotIn("hpc1", readme + self.text("README.md"))
 
     def test_every_problem_is_listed_and_nothing_is_written(self):
         make_figure(self.root / "a")

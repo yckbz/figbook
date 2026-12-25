@@ -20,6 +20,7 @@ class HidePaths(unittest.TestCase):
         self.check("读取 /lustre/grp/run_1/ds.npz，共 3 列", "读取 RAW_DATA/ds.npz，共 3 列")
         self.check("open('~/data/a.csv')", "open('RAW_DATA/a.csv')")
         self.check("PATH=/home/ann/bin:/home/ann/lib:$PATH", "PATH=RAW_DATA/bin:RAW_DATA/lib:$PATH")
+        self.check("export LD_PATH=$LD_PATH:/home/ann/lib", "export LD_PATH=$LD_PATH:RAW_DATA/lib")
         self.check("#!/home/ann/env/bin/python", "#!RAW_DATA/python")
 
     def test_temporary_folders_are_outside_data(self):
@@ -29,6 +30,13 @@ class HidePaths(unittest.TestCase):
     def test_quoted_paths_may_contain_spaces(self):
         self.check('open("/Users/ann/My Data/a b.csv")', 'open("RAW_DATA/a b.csv")')
         self.check("""f'/home/ann/{d["run"]}/a.npz'""", """f'RAW_DATA/{d["run"]}/a.npz'""")
+
+    def test_server_names_go_with_the_path(self):
+        self.check("on hpc1:/scratch/grp/tcga/clin.h5", "on RAW_DATA/clin.h5")
+        self.check("- Raw data: login.hpc.edu.cn:/lab7/ann/x.npz", "- Raw data: RAW_DATA/x.npz")
+        self.check("open('10.1.2.3:/lab7/ann/x.npz')", "open('RAW_DATA/x.npz')")
+        self.check("服务器my_hpc:/lab7/ann/x.npz", "服务器RAW_DATA/x.npz")
+        self.unchanged("http://localhost:8080/a/b", "来源:x/y/z")
 
     def test_logins_go_with_the_path(self):
         self.check("scp ann@login.hpc.edu:/home/ann/run/a.npz .", "scp RAW_DATA/a.npz .")

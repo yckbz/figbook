@@ -15,15 +15,16 @@ from typing import Iterator, List, Tuple
 
 PLACEHOLDER = "RAW_DATA"
 
-_LOGIN = r"(?:(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+:)?"        # ann@login.hpc.edu:
+# "hpc1:" or "ann@login.hpc.edu:" in front of a path, but not the variable in $PATH:/home/ann/bin
+_HOST = r"(?:(?<![A-Za-z0-9_.@$}-])(?:[A-Za-z0-9_.-]+@)?[A-Za-z0-9_.-]+:)?"
 _NAME = r"[^/\\\s'\"`<>|,;:，；：、（）()]+"
 # After these a slash only continues something: a/b/c, ../a/b, {folder}/a/b, */a/b. It is part of the
 # search and not of _is_path, because judging every slash of a long line on its own takes forever.
 _CONTINUED = r"(?<![A-Za-z0-9_./~\\}*?])"
-_PLAIN = (rf"{_LOGIN}(?P<plain>{_CONTINUED}(?:~|/[\w.@+-]+)/(?:{_NAME}/+){{0,40}}{_NAME}"
+_PLAIN = (rf"{_HOST}(?P<plain>{_CONTINUED}(?:~|/[\w.@+-]+)/(?:{_NAME}/+){{0,40}}{_NAME}"
           rf"|(?<![A-Za-z])[A-Za-z]:[\\/]+(?:{_NAME}[\\/]+)+{_NAME})/?")
 # A quoted path may contain spaces, so it is taken as a whole
-_QUOTED = (rf"(?P<quote>['\"]){_LOGIN}(?P<quoted>(?:(?:~|/[^/'\"=\n]+)/|[A-Za-z]:[\\/]+[^/\\'\"\n]+[\\/])"
+_QUOTED = (rf"(?P<quote>['\"]){_HOST}(?P<quoted>(?:(?:~|/[^/'\"=\n]+)/|[A-Za-z]:[\\/]+[^/\\'\"\n]+[\\/])"
            r"(?:[^'\"\n]*[\\/])?[^/\\'\"\n]+)[\\/]*(?P=quote)")
 _CANDIDATE = re.compile(rf"{_QUOTED}|{_PLAIN}")
 
@@ -78,14 +79,12 @@ def _paths(text: str) -> Iterator["re.Match[str]"]:
 
 
 def _is_path(match: "re.Match[str]") -> bool:
-    text, start = match.string, match.start()
-    root = re.split(r"[/\\]", (match["quoted"] or match["plain"]).lstrip("/"), maxsplit=1)[0]
+    text, start = match.string, match.start("quoted" if match["quote"] else "plain")
+    root = re.split(r"[/\\]", text[start:match.end()].lstrip("/"), maxsplit=1)[0]
     if _SYSTEM.fullmatch(root):
         return False
     before = text[max(0, start - 1):start]
-    if match["quote"]:
-        certain = _opens_string(text, start)
-    elif before and before in "'\"`":
+    if before and before in "'\"`":
         certain = _opens_string(text, start - 1)
     else:
         certain = not before or before.isspace() or before in _BEFORE_PATH
