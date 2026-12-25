@@ -98,7 +98,8 @@ class Export(unittest.TestCase):
         exported = export(self.root, self.target)
         self.assertEqual(self.files(), ["README.md", "code/Fig1/README.md", "code/Fig1/photo.png", "figures/Fig1.pdf"])
         self.assertIn("photo.png is not a table", exported.notices[0])
-        self.assertIn("Chinese text to translate before submission: README.md, code/Fig1/README.md", exported.notices[1])
+        self.assertIn("2 files contain Chinese text", exported.notices[1])
+        self.assertTrue(exported.notices[1].endswith(": README.md, code/Fig1/README.md"))
 
     def test_table_too_long_for_excel_becomes_csv(self):
         make_figure(self.root / "a")

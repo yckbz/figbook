@@ -26,7 +26,7 @@ class CommandLine(unittest.TestCase):
     def test_from_draft_to_package_and_back_to_an_old_version(self):
         draft = make_figure(self.root / "fig-draft/曲线 1")
         out = self.fig("save", "fig-draft/曲线 1", "--to", "figures/曲线 1", "-m", "first")
-        self.assertIn("Saved figures/曲线 1 as version 1", out)
+        self.assertIn("Saved figures/曲线 1 as version 1\n", out)
         self.assertIn("no figure number yet", out)
         (self.root / "figures.txt").write_text("Fig 2b = figures/曲线 1/curve\n", encoding="utf-8")
 

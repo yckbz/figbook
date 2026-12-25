@@ -65,10 +65,12 @@ def _save(options: argparse.Namespace) -> int:
 
 
 def _report(saved: Saved) -> None:
-    if saved.changed:
-        print(f"Saved {_short(saved.folder)} as version {saved.version} (changed: {', '.join(saved.changed)})")
-    else:
+    if not saved.changed:
         print(f"{_short(saved.folder)} is the same as version {saved.version}, nothing to save")
+    elif saved.version == 1:
+        print(f"Saved {_short(saved.folder)} as version 1")
+    else:
+        print(f"Saved {_short(saved.folder)} as version {saved.version} (changed: {', '.join(saved.changed)})")
     print(f"  {', '.join(saved.labels)}" if saved.labels else f"  no figure number yet ({NUMBERS})")
 
 

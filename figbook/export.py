@@ -29,6 +29,7 @@ from .tables import Table, is_table, read_table
 from .xlsx import Sheet, sheet_names, write_workbook
 
 _CHINESE = re.compile("[\u4e00-\u9fff]")
+_TEXT = {".md", ".py", ".r", ".m", ".jl", ".sh", ".csv", ".tsv", ".dat", ".txt"}
 
 _INTRODUCTION = f"""\
 # Figures, source data and code
@@ -204,8 +205,9 @@ def _save_versions(root: Path, items: List[Item], name: str) -> None:
 def _notices(items: List[Item], target: Path) -> List[str]:
     notices = [f"{name} is not a table, so it is only in code/{item.tag} and not in an Excel file"
                for item in items for name in item.figure.data if not is_table(Path(name)) and not name.endswith(".py")]
-    chinese = [path.relative_to(target).as_posix() for path in sorted(target.rglob(README))
-               if _CHINESE.search(path.read_text(encoding="utf-8"))]
+    chinese = [path.relative_to(target).as_posix() for path in sorted(target.rglob("*"))
+               if path.suffix.lower() in _TEXT and _CHINESE.search(path.read_text(encoding="utf-8", errors="ignore"))]
     if chinese:
-        notices.append("Chinese text to translate before submission: " + ", ".join(chinese))
+        notices.append(f"{len(chinese)} files contain Chinese text, which journals may want in English: "
+                       + ", ".join(chinese[:3]) + (", ..." if len(chinese) > 3 else ""))
     return notices
