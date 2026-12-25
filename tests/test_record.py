@@ -56,6 +56,19 @@ class ReadFigures(unittest.TestCase):
         self.assertEqual(figure.data, ["x.csv", "y.dat"])
         self.assertEqual(figure.command, "python plot.py")
 
+    def test_names_with_brackets(self):
+        [figure] = self.write("- Figure: `map (1)`\n- Plot data: `points (1).csv` (see `other.csv`), run[1].dat\n",
+                              "points (1).csv", "run[1].dat", "run1.dat")
+        self.assertEqual(figure.pictures, ["map (1)"])
+        self.assertEqual(figure.data, ["points (1).csv", "run[1].dat"])
+
+    def test_wildcards_in_a_folder_with_brackets(self):
+        folder = self.folder / "fig [1]"
+        folder.mkdir()
+        (folder / "README.md").write_text("- Figure: a\n- Plot data: *.csv\n", encoding="utf-8")
+        (folder / "x.csv").write_text("")
+        self.assertEqual(read_figures(folder)[0].data, ["x.csv"])
+
     def test_wildcards_expand_but_missing_names_stay_visible(self):
         [figure] = self.write("- Figure: a\n- Plot data: frame_*.png lost.csv\n", "frame_1.png", "frame_2.png")
         self.assertEqual(figure.data, ["frame_1.png", "frame_2.png", "lost.csv"])

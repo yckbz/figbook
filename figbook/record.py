@@ -53,8 +53,8 @@ PICTURE_SUFFIXES = (".pdf", ".svg", ".eps", ".tiff", ".tif", ".png", ".jpg", ".j
 _KEY_BY_LABEL = {label.lower(): key for key, labels in FIELDS.items() for label in labels}
 _FIELD_LINE = re.compile(
     r"^\s?[-*]\s+\**(" + "|".join(_KEY_BY_LABEL) + r")\**\s*[:：]\**\s*(.*)$", re.IGNORECASE)
-_NAME = re.compile(r"`([^`]+)`|([^\s,，、;；`]+)")
-_ASIDE = re.compile(r"（[^（）]*）|\([^()]*\)")
+_ASIDE = r"（[^（）]*）|\([^()]*\)"
+_NAME = re.compile(rf"`([^`]+)`|{_ASIDE}|([^\s,，、;；`(（]+)")
 _NONE = re.compile(r"^(none\b|n/a\b|无)", re.IGNORECASE)
 
 
@@ -79,7 +79,8 @@ class Figure:
         so that it can be reported."""
         found: List[str] = []
         for name in _names(self["data"]):
-            matches = sorted(glob.glob(str(self.folder / name)))
+            pattern = os.path.join(glob.escape(str(self.folder)), name)
+            matches = [] if (self.folder / name).is_file() else sorted(glob.glob(pattern))
             found += [os.path.relpath(m, self.folder) for m in matches] or [name]
         return list(dict.fromkeys(found))
 
@@ -173,8 +174,7 @@ def _parse(text: str) -> List[Dict[str, str]]:
 
 def _names(value: str) -> List[str]:
     """File names in a field: remarks in brackets are dropped, the rest is split at spaces and
-    commas. Names that contain spaces go in backticks."""
-    value = _ASIDE.sub(" ", value).strip()
-    if _NONE.match(value):
+    commas. Names that contain spaces or brackets go in backticks."""
+    if _NONE.match(re.sub(_ASIDE, " ", value).strip()):
         return []
-    return [quoted or plain for quoted, plain in _NAME.findall(value)]
+    return [quoted or plain for quoted, plain in _NAME.findall(value) if quoted or plain]
