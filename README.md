@@ -38,7 +38,7 @@ A figure README holds only origin and method:
 ```
 - Figure: survival
 - Raw data: hpc1:/data/tcga/clin_2024.h5, table "patients"
-- Extraction: extract.py, run on hpc1
+- Extraction: extract.py, run on the server
 - Plot data: survival.csv
 - Method: patients with < 30 days of follow-up removed (512 → 487)
   n = patients; band = 95% confidence interval (Greenwood)
@@ -64,9 +64,10 @@ python3 fig.py export
 ## What it cannot tell you
 
 - Whether the method in a README is right. Read that line when you keep a figure.
+- Whether a new version of your plotting software draws a kept figure well. Such figures keep the picture you approved, with a note; to renew one, run its script in a draft and keep that.
 - Whether numbers were typed into the plotting script instead of coming from the plot data.
 - Whether raw data on a server changed or disappeared. Only the path is recorded.
-- Whether every internal path is hidden. Absolute paths and the server names in front of them are replaced, but not a path that a script glues together from pieces, a Windows network path (`\\server\share`) or a server name on its own. Search the package for your user name and servers before you submit it.
+- Whether every internal path is hidden. Absolute paths and the server names in front of them are replaced, but not a path that a script glues together from pieces, a Windows network path (`\\server\share`) or a name on its own. Exporting lists the server and account names it recognises, but it cannot know all of them: search the package for yours before you submit it.
 
 ## Development
 
@@ -83,7 +84,8 @@ python3 -m unittest discover -s tests -t .
 | `redraw.py` | check a figure by redrawing it |
 | `save.py`, `history.py` | keep figures and their versions |
 | `export.py`, `tables.py`, `xlsx.py` | build the submission package |
-| `privacy.py`, `png.py` | hide paths, compare pictures |
+| `privacy.py`, `names.py` | hide paths, point out names of servers and accounts |
+| `png.py` | compare pictures |
 | `project.py`, `textfile.py` | find the project, read text in any usual encoding |
 | `cli.py` | the command line |
 

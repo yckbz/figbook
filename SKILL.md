@@ -29,7 +29,7 @@ Only when the user says so ("keep this one", "留下", "就用这个"). In the d
 `save` redraws the figure in an empty folder from the listed files alone and compares the result. Nothing is written to the figure folder unless that works. When it does not:
 
 - **Redraw failed**: follow the hint. Usually a file is missing under "Plot data", or the script reads something outside the folder; copy the needed numbers into the plot data.
-- **The picture differs**: show the user both files named in the message and ask which one is right. Do not decide this yourself. If it is the redrawn one, run the script in the draft folder and save again.
+- **The picture differs**: show the user both files named in the message and ask which one is right. Do not decide this yourself. If the message names a change of software, mention that this alone alters every picture a little. If it is the redrawn one, run the script in the draft folder and save again.
 
 ## README
 
@@ -38,7 +38,7 @@ One block per plotting script. Only origin and method: no results, interpretatio
 ```
 - Figure: survival
 - Raw data: hpc1:/data/tcga/clin_2024.h5, table "patients"
-- Extraction: extract.py, run on hpc1
+- Extraction: extract.py, run on the server
 - Plot data: survival.csv
 - Method: patients with < 30 days of follow-up removed (512 → 487)
   n = patients; band = 95% confidence interval (Greenwood)
@@ -46,7 +46,7 @@ One block per plotting script. Only origin and method: no results, interpretatio
 ```
 
 - **Figure**: picture names without suffix; several if one script draws several.
-- **Raw data**: machine and full path. Never copy raw data into the folder.
+- **Raw data**: machine and full path, as `hpc1:/data/...`; exports hide both. Elsewhere in the README and in comments write "the server" instead of its name. Never copy raw data into the folder.
 - **Plot data**: every file the plotting script reads, helper modules included. Names with spaces or brackets go in backticks.
 - **Method**: filters with counts before and after, what n counts, what centre and error bars show, tests, smoothing, normalisation, units. Take this from the code that ran, not from memory.
 - **Redraw**: runs inside the folder. If plain `python` lacks the packages, use the full path of the right one. For hand-made figures write `none (assembled in Illustrator)`.
@@ -67,5 +67,5 @@ SI Fig 9 = figures/parity/parity
 
 - **An old version**: `fig.py old "Fig 2b"` (or the folder) lists versions, `fig.py old "Fig 2b" 3` puts version 3 into `fig-draft/`. Show it to the user; if they want it back, run the command it prints.
 - **Existing figure folders**: leave them where they are. Add the README block at the top of the existing README, keep the rest of the text, then `fig.py save <folder> [<folder> ...]`.
-- **Submission package**: `fig.py export`. It exports all numbered figures or, if anything is wrong, lists everything to fix and writes nothing. Pass its notes on to the user, and offer to translate any Chinese text it names.
+- **Submission package**: `fig.py export`. It exports all numbered figures or, if anything is wrong, lists everything to fix and writes nothing. Pass its notes on to the user, and offer to translate any Chinese text it names. Then search the package yourself for every server, account and group name you know from this project, because the notes only list names that are easy to recognise. Reword what you find in the figure it comes from, like any other change, and export again.
 - **Where a figure came from**: look it up in `figures.txt` and read that folder's README.
