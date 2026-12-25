@@ -164,7 +164,7 @@ def _parse(text: str) -> List[Dict[str, str]]:
                 blocks.append({})
             if blocks:
                 blocks[-1][current] = match.group(2).strip()
-        elif blocks and current and line.startswith("  ") and line.strip():
+        elif blocks and current and line[:1].isspace() and line.strip():
             blocks[-1][current] = (blocks[-1][current] + "\n" + line.strip()).strip()
         else:
             current = None

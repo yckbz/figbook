@@ -30,6 +30,11 @@ class ReadFigures(unittest.TestCase):
         self.assertEqual(figure.scripts, ["plot.py"])
         self.assertEqual(figure.data, ["points.csv"])
 
+    def test_any_indentation_continues_a_field(self):
+        for indent in ("  ", "\t", " ", "　　"):
+            [figure] = self.write(f"- Figure: a\n- Method: mean\n{indent}n = 3\n{indent}band = SEM\n- Redraw: x\n")
+            self.assertEqual(figure["method"], "mean\nn = 3\nband = SEM")
+
     def test_chinese_labels_mean_the_same(self):
         english = self.write("- Figure: a\n- Raw data: r\n- Plot data: d.csv\n- Method: m\n- Redraw: python p.py\n")
         chinese = self.write("- 图：a\n- 原始数据：r\n- 绘图数据：d.csv\n- 口径：m\n- 重画：python p.py\n")
