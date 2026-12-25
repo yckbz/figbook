@@ -12,7 +12,7 @@ from typing import Iterable, Iterator, Set, Tuple
 
 _USER = r"(?:(?P<user>[A-Za-z][\w.-]*)@)?"
 _HOST = r"(?P<host>[A-Za-z][\w.-]*\w)"
-_NUMBERED = r"(?P<host>[A-Za-z][A-Za-z_-]*\d+)(?![\w/-])"
+_NUMBERED = r"(?P<numbered>[A-Za-z][A-Za-z_-]*\d+)(?![\w/-])"
 _START = r"(?<![\w.@$}/\\)\]-])"
 _PATH = r"(?=(?:~|/[\w.@+-]+)/)"
 _PLACES = [re.compile(pattern) for pattern in (
@@ -23,12 +23,17 @@ _PLACES = [re.compile(pattern) for pattern in (
     rf"{_START}{_NUMBERED}\s*(?:上的?)?\s*{_PATH}",                             # hpc1 /data/x
     rf"(?i:服务器|集群|超算|\bserver|\bhostname)\s*[:：=]?\s*['\"]?{_NUMBERED}",
 )]
+# Words that stand in these places without being a name: "server:/data/x", "python3 /data/x.py".
+# There are none for "user", because what stands in front of an "@" is always an account.
+_ORDINARY = {"host": re.compile(r"server|cluster|local|localhost|unknown", re.IGNORECASE),
+             "numbered": re.compile(r"python[23]|pip[23]|md5|sha(?:1|224|256|384|512)|bzip2", re.IGNORECASE)}
 
 
 def internal_names(text: str) -> Set[str]:
     """Names of servers and accounts, learned from "hpc1:/data/x", "ssh ann@hpc1" and the like."""
-    found = {name for place in _PLACES for match in place.finditer(text) for name in match.groupdict().values()}
-    return {name for name in found if name and len(name) > 2}
+    found = {item for place in _PLACES for match in place.finditer(text) for item in match.groupdict("").items()}
+    return {name for group, name in found
+            if len(name) > 2 and not (group in _ORDINARY and _ORDINARY[group].fullmatch(name))}
 
 
 def mentions(names: Iterable[str], text: str) -> Iterator[Tuple[str, int]]:

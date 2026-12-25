@@ -17,7 +17,14 @@ class InternalNames(unittest.TestCase):
                             ("#SBATCH --mail-user=ann@uni.edu.cn", ["ann", "uni.edu.cn"]),
                             ("hpc1 上的 /home/ann/run/x.npz", ["hpc1"]),
                             ("在集群 hpc1 上运行", ["hpc1"]),
-                            ("run on server node07.", ["node07"])):
+                            ("run on server node07.", ["node07"]),
+                            ("ssh ann@server1", ["ann", "server1"]),
+                            ("python-node3:/data/x.h5", ["python-node3"]),
+                            ("sha123@node7:/data/x.h5", ["node7", "sha123"]),
+                            ("scp cluster@hpc1:run/x .", ["cluster", "hpc1"]),
+                            ("sha01:/data/x.h5", ["sha01"]),
+                            ("ann@server:/data/x.h5", ["ann"]),
+                            ("# on hpc1:/data/run\n#   python3 /data/ann/pull.py", ["hpc1"])):
             with self.subTest(text):
                 self.assertEqual(self.names(text), names)
 
@@ -25,6 +32,13 @@ class InternalNames(unittest.TestCase):
         for text in ("usage: /a/b", "Minv.T@x + (a @ b)", "1.724A@tilt=90", "@property", "{d}:/a/b/c", "C:/data/x.csv",
                      "http://x.org/a/b", "the cluster Cu52 and the host HEK293", "在服务器 Cu52/iter7 下运行", "x@self.weight",
                      "slices[1:/2]", "run on iter4"):
+            with self.subTest(text):
+                self.assertEqual(self.names(text), [])
+
+    def test_programs_and_words_for_a_server_are_no_names(self):
+        for text in ("#   python3 /home/ann/pull.py", "pip3 /data/a/b", "md5 /data/a/b", "sha256 /data/a/b",
+                     "- Raw data: server:/data/x/clin.h5", "the Server:/data/x", "cluster:/data/a/b",
+                     "localhost:/data/a/b", "local:/data/a/b", "- Raw data: unknown:/data/a/b"):
             with self.subTest(text):
                 self.assertEqual(self.names(text), [])
 

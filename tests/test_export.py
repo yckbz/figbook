@@ -127,6 +127,15 @@ class Export(unittest.TestCase):
             'code/Fig1/pull.py line 1, and 1 more',
             '"node7" may be the name of a server or account: code/Fig1/pull.py line 3'])
 
+    def test_ordinary_words_are_not_pointed_out_as_servers(self):
+        folder = make_figure(self.root / "a", Extraction="pull.py, run on the server",
+                             **{"Raw data": "server:/data/ann/clin.h5"})
+        (folder / "pull.py").write_text("# python3 /data/ann/pull.py\n", encoding="utf-8")
+        self.numbers("Fig 1 = a/curve\n")
+        self.assertEqual(export(self.root, self.target).notices, [])
+        self.assertIn("- Raw data: RAW_DATA/clin.h5\n", self.text("code/Fig1/README.md"))
+        self.assertEqual(self.text("code/Fig1/pull.py"), "# python3 RAW_DATA/pull.py\n")
+
     def test_every_problem_is_listed_and_nothing_is_written(self):
         make_figure(self.root / "a")
         make_figure(self.root / "b")
