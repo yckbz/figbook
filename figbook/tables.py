@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
+from . import FigError
+from .textfile import read_text
+
 _NUMBER = re.compile(r"^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$")
 
 
@@ -23,7 +26,11 @@ def is_table(path: Path) -> bool:
 
 
 def read_table(path: Path) -> Table:
-    return _READERS[path.suffix.lower()](_read_text(path))
+    try:
+        text = read_text(path)
+    except FigError:
+        return Table([], [], [], "is neither UTF-8 nor GBK text; save it as UTF-8")
+    return _READERS[path.suffix.lower()](text)
 
 
 def is_number(text: str) -> bool:
@@ -100,14 +107,6 @@ def _nameless(rows: List[List[str]], notes: List[str], advice: str) -> Table:
     width = len(rows[0])
     return Table([f"col{i}" for i in range(1, width + 1)], rows, notes,
                  f"has no column names: {advice.format(width)}")
-
-
-def _read_text(path: Path) -> str:
-    raw = path.read_bytes()
-    try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:          # CSV saved by Excel on Chinese Windows
-        return raw.decode("gb18030", errors="replace")
 
 
 _READERS: Dict[str, Callable[[str], Table]] = {

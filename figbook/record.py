@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
+from .textfile import read_text
+
 README = "README.md"
 
 # key -> accepted labels; the first one is used in exported packages
@@ -126,7 +128,7 @@ def read_figures(folder: Path) -> List[Figure]:
     path = folder / README
     if not path.is_file():
         return []
-    return [Figure(folder, fields) for fields in _parse(path.read_text(encoding="utf-8"))]
+    return [Figure(folder, fields) for fields in _parse(read_text(path))]
 
 
 def folder_files(figures: Iterable[Figure]) -> List[str]:

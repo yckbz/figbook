@@ -40,6 +40,15 @@ class Numbering(unittest.TestCase):
         _, [problem] = self.numbers("\nFig 2a data/x\n")
         self.assertIn("line 2 is not", problem)
 
+    def test_encodings_of_windows_editors(self):
+        text = "补充图 1 = data/x\n"
+        for encoding in ("utf-8-sig", "gbk"):
+            (self.root / "figures.txt").write_bytes(text.encode(encoding))
+            self.assertEqual([entry.title for entry in read_numbers(self.root)[0]], ["补充图 1"])
+        (self.root / "figures.txt").write_bytes(text.encode("utf-16"))
+        self.assertEqual(read_numbers(self.root)[0], [])
+        self.assertIn("neither UTF-8 nor GBK", read_numbers(self.root)[1][0])
+
     def test_case_does_not_make_a_different_panel(self):
         _, [problem] = self.numbers("Fig 1a = x\nFig 1A = y\n")
         self.assertIn("already used on line 1", problem)

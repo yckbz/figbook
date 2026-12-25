@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from figbook import FigError
 from figbook.record import read_figures
 
 
@@ -79,6 +80,16 @@ class ReadFigures(unittest.TestCase):
             "- Redraw: python plot.py\n",
             "plot.py", "p.dat", "export.py", "a.png", "a.pdf", "notes.txt")
         self.assertEqual(figure.files, ["README.md", "plot.py", "export.py", "p.dat", "a.pdf", "a.png"])
+
+    def test_encodings_of_windows_editors(self):
+        text = "- 图：curve\n- 口径：三次平均\n\n- 图：map\n"
+        for encoding in ("utf-8-sig", "gbk"):
+            (self.folder / "README.md").write_bytes(text.encode(encoding))
+            first, second = read_figures(self.folder)
+            self.assertEqual((first["figure"], first["method"], second["figure"]), ("curve", "三次平均", "map"))
+        (self.folder / "README.md").write_bytes(text.encode("utf-16"))
+        with self.assertRaisesRegex(FigError, "README.md is neither UTF-8 nor GBK"):
+            read_figures(self.folder)
 
     def test_folder_without_a_block(self):
         self.assertEqual(self.write("# Only a title\n"), [])

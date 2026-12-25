@@ -79,6 +79,9 @@ class ReadTable(unittest.TestCase):
         table = self.read("a.dat", "# gas ratio\nCO,H2 1,5\nCO2 2,5\n")
         self.assertEqual((table.columns, table.rows), (["gas", "ratio"], [["CO,H2", "1,5"], ["CO2", "2,5"]]))
 
+    def test_unreadable_text_is_reported(self):
+        self.assertIn("neither UTF-8 nor GBK", self.read("a.csv", "x,y\n1,2\n".encode("utf-16")).problem)
+
     def test_empty_tables_are_reported(self):
         self.assertEqual(self.read("a.dat", "# x y\n").problem, "has no data")
         self.assertEqual(self.read("a.csv", "x,y\n").problem, "has no data")

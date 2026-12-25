@@ -14,8 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+from . import FigError
 from .project import NUMBERS
 from .record import FIELDS, README, Figure, drop_picture_suffix, read_figures
+from .textfile import read_text
 
 # Up to the last digit is the figure, letters after it are panels. A label without digits
 # ("Graphical abstract") is a figure without panels.
@@ -51,10 +53,14 @@ def read_numbers(root: Path) -> Tuple[List[Entry], List[str]]:
     path = root / NUMBERS
     if not path.is_file():
         return [], []
+    try:
+        text = read_text(path)
+    except FigError as error:
+        return [], [str(error)]
     entries: List[Entry] = []
     problems: List[str] = []
     taken: Dict[Tuple[str, str], int] = {}
-    for number, raw in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+    for number, raw in enumerate(text.splitlines(), 1):
         line = re.sub(r"(^|\s)#.*", "", raw).strip()
         if not line:
             continue
