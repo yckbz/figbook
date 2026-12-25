@@ -72,6 +72,8 @@ def _report(saved: Saved) -> None:
     else:
         print(f"Saved {_short(saved.folder)} as version {saved.version} (changed: {', '.join(saved.changed)})")
     print(f"  {', '.join(saved.labels)}" if saved.labels else f"  no figure number yet ({NUMBERS})")
+    for notice in saved.notices:
+        print(f"Note: {notice}")
 
 
 def _old(options: argparse.Namespace) -> int:

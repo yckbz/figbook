@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import List
 
 from . import FigError
-from .history import History, Version
+from .history import UNCHECKED, History, Version
 from .numbering import find_entries
 from .project import DRAFTS, is_draft, make_drafts_folder
 from .record import README, TEMPLATE, Figure, folder_files, read_figures
@@ -20,6 +20,7 @@ class Saved:
     version: int
     changed: List[str]      # empty when the folder already was as saved
     labels: List[str]       # figure numbers that point at this folder
+    notices: List[str]      # nothing wrong, but worth knowing
 
 
 def save(root: Path, source: Path, target: Path, note: str = "") -> Saved:
@@ -34,9 +35,9 @@ def save(root: Path, source: Path, target: Path, note: str = "") -> Saved:
     figures = read_figures(source)
     if not figures:
         raise FigError(f"{source / README} has no figure block. Add one per plotting script:\n\n{TEMPLATE}")
-    problems = check_all(root, figures)
-    if problems:
-        raise FigError("not saved, the figure folder was left as it is\n" + "\n".join(problems))
+    result = check_all(root, figures, target)
+    if result.problems:
+        raise FigError("not saved, the figure folder was left as it is\n" + "\n".join(result.problems))
 
     history = History(root)
     names = folder_files(figures)
@@ -44,7 +45,7 @@ def save(root: Path, source: Path, target: Path, note: str = "") -> Saved:
         _replace(history, source, target, figures, names)
     changed = history.save(target, names, note)
     labels = [entry.label for entry in find_entries(root, target)]
-    return Saved(target, len(history.versions(target)), changed, labels)
+    return Saved(target, len(history.versions(target)), changed, labels, result.notices)
 
 
 def fetch(root: Path, folder: Path, version: Version) -> Path:
@@ -72,7 +73,7 @@ def _replace(history: History, source: Path, target: Path, figures: List[Figure]
     known = folder_files(read_figures(target))
     present = [name for name in dict.fromkeys(known + names + stale) if (target / name).is_file()]
     if present:
-        history.save(target, present, "before it was replaced")
+        history.save(target, present, UNCHECKED)
     for name in stale:
         (target / name).unlink()
     for name in names:

@@ -75,10 +75,10 @@ def export(root: Path, target: Path) -> Exported:
         raise FigError(f"{target} already exists; choose another folder")
     items = _collect(root)
     with tempfile.TemporaryDirectory(prefix="figbook-") as temp:
-        problems = check_all(root, [item.figure for item in items], Path(temp))
-        if problems:
-            raise FigError(_nothing_exported(problems))
-        notices = _build(root, items, Path(temp), target)
+        result = check_all(root, [item.figure for item in items], drawn=Path(temp))
+        if result.problems:
+            raise FigError(_nothing_exported(result.problems))
+        notices = result.notices + _build(root, items, Path(temp), target)
     return Exported(target, sum(len(item.entries) for item in items), notices + _notices(items, target))
 
 

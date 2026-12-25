@@ -6,53 +6,75 @@ import shutil
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
 
-from .png import same_picture
+from .history import History
+from .png import same_picture, software_change
 from .privacy import hide_paths_in_bytes, outside_paths
 from .project import DRAFTS, make_drafts_folder, make_executable
 from .record import REQUIRED, Figure, field_label, is_inside
 from .tables import is_table, read_table
 
 
-def check_all(root: Path, figures: Sequence[Figure], drawn: Optional[Path] = None) -> List[str]:
+@dataclass
+class Result:
+    problems: List[str] = field(default_factory=list)       # what keeps a figure from being reproducible
+    notices: List[str] = field(default_factory=list)        # nothing wrong, but worth knowing
+    # Pictures that only new software draws differently, with the change of software if it is known
+    aged: Dict[str, str] = field(default_factory=dict)
+
+
+def check_all(root: Path, figures: Sequence[Figure], kept_in: Optional[Path] = None,
+              drawn: Optional[Path] = None) -> Result:
     """Check several figures at once. Each problem says which folder it is about.
 
-    With `drawn`, the freshly drawn pictures are collected there under the path of their folder.
+    `kept_in` is the figure folder that the figures are drafts of. With `drawn`, the pictures to
+    submit are collected there under the path of their folder.
     """
+    history = History(root)
+
     def where(figure: Figure) -> str:
         return Path(os.path.relpath(figure.folder, root)).as_posix()
 
     def compare(figure: Figure) -> Path:
         return root / DRAFTS / "redrawn" / where(figure).replace("/", "_")
 
-    def problems_of(figure: Figure) -> List[str]:
-        found = check(figure, compare(figure), drawn and drawn / where(figure))
-        return [f"{where(figure)}: {problem}" for problem in found]
+    def check_one(figure: Figure) -> Result:
+        return check(figure, compare(figure), lambda: history.passed(figure, kept_in or figure.folder),
+                     drawn and drawn / where(figure))
 
     for figure in figures:
         shutil.rmtree(compare(figure), ignore_errors=True)       # from an earlier check
     with ThreadPoolExecutor(max_workers=4) as pool:
-        problems = [problem for found in pool.map(problems_of, figures) for problem in found]
+        results = list(zip(map(where, figures), pool.map(check_one, figures)))
     if (root / DRAFTS).is_dir():
         make_drafts_folder(root)
-    return problems
+    problems = [f"{place}: {problem}" for place, result in results for problem in result.problems]
+    aged = {f"{place}/{picture}": change for place, result in results for picture, change in result.aged.items()}
+    return Result(problems, [_explain(aged)] if aged else [])
 
 
-def check(figure: Figure, compare: Path, drawn: Optional[Path] = None) -> List[str]:
-    """Everything that keeps this figure from being reproducible; empty when all is well.
+def _explain(aged: Dict[str, str]) -> str:
+    changes = "; ".join(sorted(set(filter(None, aged.values())))) or "plotting software or fonts"
+    return (f"the software on this computer draws {len(aged)} of the pictures differently ({changes}). Their scripts, "
+            f"data and pictures are as they were when they passed the check, so the kept pictures stay: {', '.join(aged)}")
 
-    A redrawn picture that differs is left in the folder `compare` for the user to look at.
-    With `drawn`, all redrawn pictures are copied there.
+
+def check(figure: Figure, compare: Path, passed_before: Callable[[], bool] = lambda: False,
+          drawn: Optional[Path] = None) -> Result:
+    """Find everything that keeps this figure from being reproducible.
+
+    A redrawn picture that differs is left in the folder `compare` for the user to look at, unless
+    the same figure has `passed_before`. With `drawn`, the pictures to submit are copied there.
     """
     problems = _incomplete(figure)
     if problems:
-        return problems             # a redraw would only repeat these in a less readable way
-    problems = _unclear_tables(figure)
-    if figure.command:
-        problems += _redraw(figure, compare, drawn)
-    return problems
+        return Result(problems)     # a redraw would only repeat these in a less readable way
+    result = _redraw(figure, compare, passed_before, drawn) if figure.command else Result()
+    result.problems = _unclear_tables(figure) + result.problems
+    return result
 
 
 def stage(figure: Figure, target: Path, names: List[str]) -> None:
@@ -99,33 +121,49 @@ def _unclear_tables(figure: Figure) -> List[str]:
     return [f"{name} {table.problem}" for name, table in tables.items() if table.problem]
 
 
-def _redraw(figure: Figure, compare: Path, drawn: Optional[Path]) -> List[str]:
+def _redraw(figure: Figure, compare: Path, passed_before: Callable[[], bool], drawn: Optional[Path]) -> Result:
     with tempfile.TemporaryDirectory(prefix="figbook-") as temp:
         workspace = Path(temp)
         stage(figure, workspace, figure.scripts + figure.data)
         make_picture_folders(figure, workspace)
         error = _run(figure.command or "", workspace)
         if error:
-            return ["\n".join([f"redraw failed: {error}", *_hints(figure, error)])]
-        problems = [problem for picture in figure.pictures
-                    for problem in _compare(figure, picture, workspace, compare)]
-        for name in Figure(workspace, figure.fields).files if drawn else []:
-            if name not in figure.scripts + figure.data:
-                _copy(workspace / name, drawn / name)
-        return problems
+            return Result(["\n".join([f"redraw failed: {error}", *_hints(figure, error)])])
+        result = Result([problem for picture in figure.pictures for problem in _not_drawn(figure, picture, workspace)])
+        different = _different(figure, workspace)
+        # The same files made this very picture before, so only the software can have changed. How
+        # far the pictures are apart says nothing: new fonts alter more pixels than a lost data point
+        if different and passed_before():
+            result.aged = different
+        else:
+            result.problems += [_leave(figure, picture, change, workspace, compare)
+                                for picture, change in different.items()]
+        best = Figure(figure.folder if result.aged else workspace, figure.fields)
+        for name in (name for picture in figure.pictures for name in best.picture_files(picture)) if drawn else ():
+            _copy(best.folder / name, drawn / name)
+        return result
 
 
-def _compare(figure: Figure, picture: str, workspace: Path, compare: Path) -> List[str]:
+def _not_drawn(figure: Figure, picture: str, workspace: Path) -> List[str]:
     """Only PNG files can be compared, so every other format must at least come from the script."""
-    problems = [f"{name} is not drawn by the redraw command, so it may be out of date: "
-                "let the script write it, or delete it"
-                for name in figure.picture_files(picture) if not (workspace / name).is_file()]
-    kept, redrawn = figure.folder / f"{picture}.png", workspace / f"{picture}.png"
-    if redrawn.is_file() and not same_picture(kept, redrawn):
-        _copy(redrawn, compare / f"{picture}.png")
-        problems.append(f"{picture} differs from what its script draws now\n"
-                        f"  kept:    {kept}\n  redrawn: {compare / picture}.png")
-    return problems
+    return [f"{name} is not drawn by the redraw command, so it may be out of date: let the script write it, or delete it"
+            for name in figure.picture_files(picture) if not (workspace / name).is_file()]
+
+
+def _different(figure: Figure, workspace: Path) -> Dict[str, str]:
+    """The pictures that came out differently, with the change of software if it is known."""
+    pairs = {picture: (figure.folder / f"{picture}.png", workspace / f"{picture}.png") for picture in figure.pictures}
+    return {picture: software_change(kept, redrawn) for picture, (kept, redrawn) in pairs.items()
+            if redrawn.is_file() and not same_picture(kept, redrawn)}
+
+
+def _leave(figure: Figure, picture: str, change: str, workspace: Path, compare: Path) -> str:
+    """Put a redrawn picture where the user can look at it, and say so."""
+    redrawn = compare / f"{picture}.png"
+    _copy(workspace / f"{picture}.png", redrawn)
+    lines = [f"{picture} differs from what its script draws now",
+             f"  kept:    {figure.folder / picture}.png", f"  redrawn: {redrawn}"]
+    return "\n".join(lines + ([f"  drawn by {change}: this alone can be the reason"] if change else []))
 
 
 def _copy(source: Path, target: Path) -> None:

@@ -5,7 +5,7 @@ from pathlib import Path
 from figbook.record import read_figures
 from figbook.redraw import check, stage
 
-from .drawing import make_figure, script
+from .drawing import make_figure, make_versioned_figure, script, upgrade
 
 
 class Check(unittest.TestCase):
@@ -21,7 +21,7 @@ class Check(unittest.TestCase):
 
     def check(self):
         [figure] = read_figures(self.folder)
-        return check(figure, self.compare)
+        return check(figure, self.compare).problems
 
     def test_reproducible_figure_has_no_problems(self):
         self.assertEqual(self.problems(), [])
@@ -35,6 +35,14 @@ class Check(unittest.TestCase):
         self.assertTrue((self.compare / "curve.png").is_file())
         self.assertIn(str(self.compare / "curve.png"), problem)
 
+    def test_other_software_is_named_as_a_possible_reason(self):
+        make_versioned_figure(self.folder)
+        self.assertEqual(self.check(), [])
+        with upgrade():
+            [problem] = self.check()
+        self.assertIn("curve differs from what its script draws now", problem)
+        self.assertIn("drawn by Plotlib 3.9, now Plotlib 3.11", problem)
+
     def test_format_that_the_script_does_not_draw(self):
         make_figure(self.folder)
         (self.folder / "curve.pdf").write_text("drawn some other day")
@@ -45,7 +53,7 @@ class Check(unittest.TestCase):
         make_figure(self.folder)
         (self.folder / "plot.py").write_text(script(extra="open('curve.svg', 'w').write('new')\n"))
         [figure] = read_figures(self.folder)
-        self.assertEqual(check(figure, self.compare, self.root / "drawn"), [])
+        self.assertEqual(check(figure, self.compare, drawn=self.root / "drawn").problems, [])
         self.assertEqual(sorted(p.name for p in (self.root / "drawn").iterdir()), ["curve.png", "curve.svg"])
 
     def test_script_that_reads_outside_data_is_named_with_its_line(self):

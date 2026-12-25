@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from figbook.png import same_picture
+from figbook.png import same_picture, software_change
 
 from .drawing import png
 
@@ -26,6 +26,19 @@ class SamePicture(unittest.TestCase):
         good = png([[0, 9] * 50] * 20)
         for length in range(len(good) - 24):          # cut anywhere before the end of the pixels
             self.assertFalse(self.same(good[:length], good))
+
+    def test_change_of_software(self):
+        with tempfile.TemporaryDirectory() as temp:
+            files = {}
+            for name, tag in (("old", "Matplotlib version3.9.4, https://matplotlib.org/"),
+                              ("new", "Matplotlib version3.11.2, https://matplotlib.org/"), ("none", "")):
+                files[name] = Path(temp, name)
+                files[name].write_bytes(png([[0]], software=tag))
+            files["text"] = Path(temp, "text")
+            files["text"].write_text("tEXtSoftware")
+            self.assertEqual(software_change(files["old"], files["new"]), "Matplotlib 3.9.4, now Matplotlib 3.11.2")
+            for a, b in (("old", "old"), ("none", "new"), ("old", "none"), ("text", "new")):
+                self.assertEqual(software_change(files[a], files[b]), "")
 
     def test_file_that_is_not_a_png(self):
         self.assertFalse(self.same(png([[0]]), b"not a picture"))

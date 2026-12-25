@@ -1,17 +1,20 @@
 """Test helpers: write PNG files and plotting scripts that need nothing but Python."""
 import inspect
+import os
 import struct
 import subprocess
 import sys
 import zlib
+from unittest import mock
 
 
-def png(rows, note=""):
+def png(rows, note="", software=""):
     """A grey PNG from rows of 0-255 values."""
     def chunk(kind, body):
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
     header = struct.pack(">IIBBBBB", len(rows[0]), len(rows), 8, 0, 0, 0, 0)
-    text = chunk(b"tEXt", b"Comment\0" + note.encode("latin-1")) if note else b""
+    text = b"".join(chunk(b"tEXt", key + b"\0" + value.encode("latin-1"))
+                    for key, value in ((b"Comment", note), (b"Software", software)) if value)
     pixels = zlib.compress(b"".join(b"\0" + bytes(row) for row in rows))
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + text + chunk(b"IDAT", pixels) + chunk(b"IEND", b"")
 
@@ -41,6 +44,23 @@ def make_figure(folder, points="x,y\n1,2\n3,4\n", scale=1, **changes):
     (folder / "points.csv").write_text(points, encoding="utf-8")
     draw(folder)
     return folder
+
+
+def make_versioned_figure(folder, **changes):
+    """A figure that comes out a little different with every version of its plotting software, as
+    real ones do."""
+    make_figure(folder, **changes)
+    (folder / "plot.py").write_text(script(extra=(
+        "import os\nversion = os.environ.get('PLOT_VERSION', '9')\n"
+        "pixels = [[int(v) for v in row] for row in rows] + [[int(version)] * 2]\n"
+        "open('curve.png', 'wb').write(png(pixels, software=f'Plotlib version3.{version}, https://x.org/'))\n")))
+    draw(folder)
+    return folder
+
+
+def upgrade():
+    """Act as if the plotting software went from version 3.9 to 3.11."""
+    return mock.patch.dict(os.environ, {"PLOT_VERSION": "11"})
 
 
 def draw(folder):

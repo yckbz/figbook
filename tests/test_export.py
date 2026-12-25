@@ -9,9 +9,9 @@ from unittest import mock
 from figbook import FigError
 from figbook.export import export
 from figbook.history import History
-from figbook.save import fetch
+from figbook.save import fetch, save
 
-from .drawing import draw, make_figure, png, readme, script
+from .drawing import draw, make_figure, make_versioned_figure, png, readme, script, upgrade
 from .reading import read_workbook
 
 
@@ -48,6 +48,20 @@ class Export(unittest.TestCase):
         self.assertEqual(book["bc points"], [{"A": "x", "B": "y"}, {"A": 5, "B": 6}])
         self.assertIn("| Fig 1b,c | code/Fig1bc | `", self.text("README.md"))
         self.assertIn("iter6 \\| 4 seeds", self.text("README.md"))
+
+    def test_figures_that_passed_before_are_exported_after_an_upgrade(self):
+        for name in ("a", "b"):
+            save(self.root, make_versioned_figure(self.root / name), self.root / name)
+        self.numbers("Fig 1a = a/curve\nFig 1b = b/curve\n")
+        with upgrade():
+            exported = export(self.root, self.target)
+        [notice] = exported.notices
+        self.assertIn("a/curve, b/curve", notice)
+        self.assertEqual((self.target / "figures/Fig1a.png").read_bytes(), (self.root / "a/curve.png").read_bytes())
+        (self.root / "b/points.csv").write_text("x,y\n1,2\n")
+        with upgrade(), self.assertRaisesRegex(FigError, "(?s)nothing exported.*b: curve differs") as caught:
+            export(self.root, self.root / "again")
+        self.assertNotIn("a: curve", str(caught.exception))
 
     def test_package_redraws_somewhere_else(self):
         make_figure(self.root / "data/a")

@@ -21,7 +21,7 @@ import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional, Tuple
 
 from .textfile import read_text
 
@@ -109,11 +109,24 @@ class Figure:
         return [n for n in names if self._has(n)]
 
     @property
+    def drawing(self) -> List[str]:
+        """The existing files that a redraw reads or writes."""
+        pictures = [f for p in self.pictures for f in self.picture_files(p)]
+        return [n for n in dict.fromkeys([*self.scripts, *self.data, *pictures]) if self._has(n)]
+
+    @property
     def files(self) -> List[str]:
         """Every existing file that belongs to this block. Only these enter the history."""
-        pictures = [f for p in self.pictures for f in self.picture_files(p)]
-        names = [README, *self.scripts, *self.extractors, *self.data, *pictures]
-        return [n for n in dict.fromkeys(names) if self._has(n)]
+        return [n for n in dict.fromkeys([README, *self.scripts, *self.extractors, *self.drawing]) if self._has(n)]
+
+    def draws_like(self, other: Figure) -> bool:
+        """Whether both READMEs ask for the same pictures, from the same data, in the same way. The
+        program in front may have moved, as in "~/envs/new/bin/python plot.py"."""
+        def request(figure: Figure) -> Tuple[List[str], List[str], List[str], List[str]]:
+            words = split_command(figure.command or "")
+            arguments = words if "=" in "".join(words[:1]) else words[1:]
+            return figure.pictures, figure.data, figure.scripts, arguments
+        return request(self) == request(other)
 
     def _has(self, name: str) -> bool:
         return is_inside(name) and (self.folder / name).is_file()

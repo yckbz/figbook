@@ -10,6 +10,7 @@ import io
 import os
 import subprocess
 import tarfile
+import tempfile
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,7 +18,7 @@ from typing import Iterable, Iterator, List
 
 from . import FigError
 from .project import HISTORY, NUMBERS, make_executable
-from .record import README
+from .record import README, Figure, read_figures
 
 try:
     import fcntl
@@ -38,6 +39,9 @@ _SETTINGS = {
 # Files are saved byte for byte, whatever the project's .gitattributes say. Git LFS, for one, would
 # save a pointer in place of the data.
 _ATTRIBUTES = "* -text -filter -ident -working-tree-encoding -export-ignore -export-subst\n"
+
+# The note of versions that only keep what was about to be overwritten. All others passed the check
+UNCHECKED = "before it was replaced"
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,25 @@ class History:
         entries = [entry.strip("\n").split("\x1f") for entry in log.split("\x1e") if entry.strip()]
         mine = [entry for entry in entries if entry[3].strip() == where]
         return [Version(i, commit, date, note) for i, (commit, date, note, _) in enumerate(mine, 1)]
+
+    def passed(self, figure: Figure, folder: Path) -> bool:
+        """Whether some version of `folder` has the same script, data, pictures and command as this
+        figure, which may be a draft. Then it passed the check, for only checked figures are saved."""
+        versions = [version for version in self.versions(folder) if version.note != UNCHECKED]
+        if not versions:
+            return False
+        where, names = self._relative(folder), figure.drawing
+        blobs = self._git("hash-object", "--no-filters", "--", *(str(figure.folder / name) for name in names)).split()
+        wanted = set(zip(blobs, (f"{where}/{name}" for name in names)))
+        for version in reversed(versions):
+            # Lines like "100644 blob 5716ca59...<tab>figures/curve/plot.py"
+            listing = self._git("ls-tree", "-r", "-z", version.commit, "--", f"{where}/").split("\0")
+            if wanted <= {(line.split()[2], line.split("\t", 1)[1]) for line in listing if line}:
+                with tempfile.TemporaryDirectory(prefix="figbook-") as temp:
+                    self.extract(folder, version, Path(temp))
+                    if any(old.draws_like(figure) for old in read_figures(Path(temp))):
+                        return True
+        return False
 
     def extract(self, folder: Path, version: Version, target: Path) -> None:
         """Copy a saved version into another folder."""

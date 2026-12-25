@@ -1,4 +1,6 @@
+import os
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,7 +9,7 @@ from figbook import FigError
 from figbook.history import History
 from figbook.save import fetch, save
 
-from .drawing import draw, make_figure, script
+from .drawing import draw, make_figure, make_versioned_figure, png, readme, script, upgrade
 
 
 class Save(unittest.TestCase):
@@ -72,6 +74,66 @@ class Save(unittest.TestCase):
         self.assertEqual((self.folder / "points.csv").read_text(), "x,y\n1,2\n3,4\n")
         with self.assertRaisesRegex(FigError, "already exists"):
             fetch(self.root, self.folder, History(self.root).versions(self.folder)[0])
+
+    def test_new_software_does_not_block_what_passed_before(self):
+        make_versioned_figure(self.folder)
+        save(self.root, self.folder, self.folder)
+        picture = (self.folder / "curve.png").read_bytes()
+        with upgrade():
+            self.assertEqual(save(self.root, self.folder, self.folder).changed, [])
+            # Neither the words of the README count nor the place of the program, which can be new as well
+            program = os.path.join(os.path.dirname(sys.executable), ".", os.path.basename(sys.executable))
+            (self.folder / "README.md").write_text(readme(Method="median of 3 runs", Redraw=f"{program} plot.py"))
+            saved = save(self.root, self.folder, self.folder)
+        self.assertEqual((saved.version, saved.changed), (2, ["README.md"]))
+        self.assertEqual((self.folder / "curve.png").read_bytes(), picture)
+        [notice] = saved.notices
+        self.assertIn("figures/curve/curve", notice)
+        self.assertIn("Plotlib 3.9, now Plotlib 3.11", notice)
+        self.assertFalse((self.root / "fig-draft/redrawn").exists())
+
+    def test_old_version_returns_after_an_upgrade(self):
+        make_versioned_figure(self.folder)
+        save(self.root, self.folder, self.folder, "first")
+        with upgrade():
+            (self.folder / "points.csv").write_text("x,y\n9,9\n")
+            draw(self.folder)
+            self.assertEqual(save(self.root, self.folder, self.folder, "second").notices, [])
+            draft = fetch(self.root, self.folder, History(self.root).versions(self.folder)[0])
+            self.assertEqual(save(self.root, draft, self.folder, "back").version, 3)
+        self.assertEqual((self.folder / "points.csv").read_text(), "x,y\n1,2\n3,4\n")
+
+    def test_changes_are_still_caught_after_an_upgrade(self):
+        make_versioned_figure(self.folder, Redraw=f"{sys.executable} plot.py a")
+        save(self.root, self.folder, self.folder)
+        same = {name: (self.folder / name).read_bytes() for name in ("README.md", "plot.py", "points.csv", "curve.png")}
+        with upgrade():
+            for name, content in (("README.md", readme(Redraw=f"{sys.executable} plot.py b").encode()),
+                                  ("plot.py", same["plot.py"] + b"\n"), ("points.csv", b"x,y\n1,2\n"),
+                                  ("curve.png", png([[1, 2], [3, 4], [9, 9]]))):
+                with self.subTest(name), self.assertRaisesRegex(FigError, "curve differs"):
+                    (self.folder / name).write_bytes(content)
+                    save(self.root, self.folder, self.folder)
+                (self.folder / name).write_bytes(same[name])
+            save(self.root, self.folder, self.folder)
+
+    def test_script_that_also_extracts_the_data_is_compared(self):
+        make_versioned_figure(self.folder, Extraction="plot.py")
+        save(self.root, self.folder, self.folder)
+        with (self.folder / "plot.py").open("a") as file:
+            file.write("# changed\n")
+        with upgrade(), self.assertRaisesRegex(FigError, "curve differs"):
+            save(self.root, self.folder, self.folder)
+
+    def test_version_that_was_never_checked_does_not_count(self):
+        make_versioned_figure(self.folder)
+        (self.folder / "points.csv").write_text("x,y\n9,9\n")          # changed, but not drawn again
+        shutil.copytree(self.folder, self.root / "copy")
+        make_figure(self.draft)
+        save(self.root, self.draft, self.folder)
+        self.assertEqual(self.notes(), ["before it was replaced", "saved"])
+        with self.assertRaisesRegex(FigError, "curve differs"):
+            save(self.root, self.root / "copy", self.folder)
 
     def test_saving_again_without_changes(self):
         make_figure(self.folder)
