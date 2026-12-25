@@ -13,14 +13,14 @@ The tool is `python3 "${CLAUDE_SKILL_DIR}/fig.py"`, written `fig.py` below. Run 
 
 - Work in `fig-draft/<name>/`, with the plotting script saved as a file there. Always save a PNG next to the PDF or SVG; it is what gets compared later.
 - To revise a kept figure, copy its folder to `fig-draft/<name>/` and change the copy. If a draft of that name is left from an earlier revision, neither continue in it nor overwrite it, but use a new name: it may hold a state that the user has rejected since. Never edit a kept figure folder directly.
-- To compare alternatives, give each its own name.
+- To compare alternatives, give each its own name, because the user may go back to an earlier one.
 - Nothing else is needed at this stage: no README, no tidying.
 
 ## Keeping a figure
 
 Only when the user says so ("keep this one", "留下", "就用这个"). In the draft folder:
 
-1. Split the work into two scripts if one does both: extraction (raw data → plot data, may need a server) and plotting (reads only files in this folder). Save the plot data as `.csv` with the column names in the first row, or as `.dat` with the column names and nothing else in the comment line right above the data (`# x y` or `# columns: x y`). Write the names in one of these places only, never in both. Fix random seeds, or store the jittered or embedded coordinates in the plot data.
+1. Split the work into two scripts if one does both: extraction (raw data → plot data, may need a server) and plotting (reads only files in this folder). Save the plot data as `.csv` with the column names in the first row, or as `.dat` with the column names and nothing else in the comment line right above the data (`# x y` or `# columns: x y`). Write the names in one of these places only, never in both. Fix random seeds, or store the jittered or embedded coordinates in the plot data. If you change a script here, first copy every PNG that the user approved into `approved/` in the draft folder, and compare the new ones with them afterwards: `save` cannot notice a difference, because it only knows the new ones. If you can see a difference and cannot correct it, do not save yet: show the user both pictures and ask which one to keep.
 2. Write `README.md` as described below.
 3. Run `fig.py save fig-draft/<name> --to <figure folder> -m "<what is new>"`. `--to` is the folder of this one figure, not its parent. Use the place where the project already keeps figures, otherwise `figures/<name>`. Folder names carry no figure numbers.
 4. If the user gave a figure number, set its line in `figures.txt`, but only once `save` has worked: until then the number must keep pointing at the old picture. There is no need to save again afterwards.
