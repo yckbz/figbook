@@ -25,6 +25,12 @@ class ReadTable(unittest.TestCase):
         self.assertIn("just the 3 names", table.problem)
         self.assertEqual(table.notes, ["run t AB   (state: see script)"])
 
+    def test_comments_below_the_data_are_notes(self):
+        for footer in ("two of 3 runs converged", "end here"):
+            table = self.read("a.dat", f"# energies\n# x y\n1 2\n3 4\n# {footer}\n")
+            self.assertEqual((table.columns, table.rows), (["x", "y"], [["1", "2"], ["3", "4"]]))
+            self.assertEqual((table.notes, table.problem), (["energies", footer], None))
+
     def test_text_with_a_plain_header_row(self):
         table = self.read("a.txt", "gene score\nTP53 1.2\n")
         self.assertEqual((table.columns, table.rows), (["gene", "score"], [["TP53", "1.2"]]))
@@ -38,9 +44,46 @@ class ReadTable(unittest.TestCase):
     def test_csv_in_a_chinese_encoding(self):
         self.assertEqual(self.read("a.csv", "组别,值\n对照,1\n".encode("gbk")).rows, [["对照", "1"]])
 
+    def test_csv_with_its_names_in_a_comment(self):
+        """As numpy.savetxt writes them."""
+        table = self.read("a.csv", "# 300 K\n# x,y\n1,2\n3,nan\n")
+        self.assertEqual((table.columns, table.rows), (["x", "y"], [["1", "2"], ["3", "nan"]]))
+        self.assertEqual((table.notes, table.problem), (["300 K"], None))
+        self.assertEqual(self.read("a.tsv", "# x\ty\nc1\t2\n").columns, ["x", "y"])
+
+    def test_csv_without_names_is_reported_and_loses_no_row(self):
+        table = self.read("a.csv", "1,2\n3,4\n")
+        self.assertEqual(table.rows, [["1", "2"], ["3", "4"]])
+        self.assertIn("has no column names", table.problem)
+        self.assertIn("has no column names", self.read("a.csv", "# made on Friday\n1,2\n").problem)
+
+    def test_numbers_among_the_names_of_a_csv(self):
+        for comment in ("expression by year", "300 K, 1 bar, dry"):
+            for header in ("gene,2019,2020", ",0,1"):
+                table = self.read("a.csv", f"# {comment}\n{header}\nA,1,2\n")
+                self.assertEqual((table.columns, table.notes, table.problem), (header.split(","), [comment], None))
+
+    def test_comment_below_csv_data(self):
+        table = self.read("a.csv", "colour,n\n#ff0000,1\n# made by hand, twice\n")
+        self.assertEqual((table.rows, table.notes), ([["#ff0000", "1"]], ["made by hand, twice"]))
+
+    def test_separator_that_does_not_match_the_suffix(self):
+        for name, text in (("a.dat", "# x,y\n1,2\n"), ("a.txt", "x,y\n1,2\n"), ("a.dat", "# x, y\n1, 2\n"),
+                           ("a.csv", "# x y\n1 2\n")):
+            with self.subTest(text):
+                table = self.read(name, text)
+                self.assertEqual((table.columns, [[v.strip() for v in row] for row in table.rows], table.problem),
+                                 (["x", "y"], [["1", "2"]], None))
+
+    def test_commas_inside_spaced_columns(self):
+        table = self.read("a.dat", "# gas ratio\nCO,H2 1,5\nCO2 2,5\n")
+        self.assertEqual((table.columns, table.rows), (["gas", "ratio"], [["CO,H2", "1,5"], ["CO2", "2,5"]]))
+
     def test_empty_tables_are_reported(self):
         self.assertEqual(self.read("a.dat", "# x y\n").problem, "has no data")
         self.assertEqual(self.read("a.csv", "x,y\n").problem, "has no data")
+        self.assertEqual(self.read("a.csv", "").problem, "has no data")
+        self.assertIn("has no column names", self.read("genes.txt", "TP53\nBRCA1\n").problem)
 
     def test_other_formats_are_not_tables(self):
         self.assertFalse(is_table(Path("a.npz")))
