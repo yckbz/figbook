@@ -24,7 +24,7 @@ Only when the user says so ("keep this one", "留下", "就用这个"). In the d
 2. Write `README.md` as described below.
 3. Run `fig.py save fig-draft/<name> --to <figure folder> -m "<what is new>"`. `--to` is the folder of this one figure, not its parent. Use the place where the project already keeps figures, otherwise `figures/<name>`. Folder names carry no figure numbers.
 4. If the user gave a figure number, set its line in `figures.txt`, but only once `save` has worked: until then the number must keep pointing at the old picture. There is no need to save again afterwards.
-5. Tell the user in a sentence what was saved, and read out the Method line, because nobody but the user can tell whether it is right.
+5. Tell the user in a sentence what was saved, and read out the Method line, because nobody but the user can tell whether it is right. Name first what you decided yourself, such as a bin width, a filter or what n counts.
 
 `save` redraws the figure in an empty folder from the listed files alone and compares the result. Nothing is written to the figure folder unless that works. When it does not:
 
