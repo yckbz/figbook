@@ -1,0 +1,71 @@
+---
+name: figbook
+description: Keeps research figures traceable and reproducible. Figures are drawn as drafts; the ones the user keeps get a folder with script, plot data, a short README on origin and method, and saved versions; numbered figures export as a submission package with Source Data. Use whenever drawing or revising a figure for a research project or paper, together with nature-figure or any other plotting skill (this one decides where files go, not how a figure looks), and when the user keeps a figure, gives it a figure number, wants an old version back, registers existing figures, asks where a figure came from, or exports figures, Source Data or code. 画图、改图、科研绘图、留下这张图、就用这个、放到 Fig 2b、换回上一版、登记已有的图、这张图怎么来的、数据口径、导出投稿包。
+---
+
+# figbook
+
+Every figure the user keeps must be redrawable from its own folder, and its README must say where the data came from and how the numbers were computed. Follow these conventions quietly: do not explain them or ask about them while the user is just exploring data.
+
+The tool is `python3 "${CLAUDE_SKILL_DIR}/fig.py"`, written `fig.py` below. Run it from the top folder of the project, the one that holds `figures.txt` or the figure folders. It needs only Python 3.9+ and git.
+
+## Drawing and revising
+
+- Work in `fig-draft/<name>/`, with the plotting script saved as a file there. Always save a PNG next to the PDF or SVG; it is what gets compared later.
+- To revise a kept figure, copy its folder to `fig-draft/<name>/` and change the copy. Never edit a kept figure folder directly.
+- To compare alternatives, give each its own name.
+- Nothing else is needed at this stage: no README, no tidying.
+
+## Keeping a figure
+
+Only when the user says so ("keep this one", "留下", "就用这个"). In the draft folder:
+
+1. Split the work into two scripts if one does both: extraction (raw data → plot data, may need a server) and plotting (reads only files in this folder). Save the plot data as `.csv`, or as `.dat` whose last comment line holds the column names and nothing else. Fix random seeds, or store the jittered or embedded coordinates in the plot data.
+2. Write `README.md` as described below.
+3. Run `fig.py save fig-draft/<name> --to <figure folder> -m "<what is new>"`. `--to` is the folder of this one figure, not its parent. Use the place where the project already keeps figures, otherwise `figures/<name>`. Folder names carry no figure numbers.
+4. If the user gave a figure number, set its line in `figures.txt`.
+5. Tell the user in a sentence what was saved, and read out the Method line, because nobody but the user can tell whether it is right.
+
+`save` redraws the figure in an empty folder from the listed files alone and compares the result. Nothing is written to the figure folder unless that works. When it does not:
+
+- **Redraw failed**: follow the hint. Usually a file is missing under "Plot data", or the script reads something outside the folder; copy the needed numbers into the plot data.
+- **The picture differs**: show the user both files named in the message and ask which one is right. Do not decide this yourself. If it is the redrawn one, run the script in the draft folder and save again.
+
+## README
+
+One block per plotting script. Only origin and method: no results, interpretation or styling notes. The labels may also be Chinese: 图、原始数据、模型、提取、绘图数据、口径、环境、重画.
+
+```
+- Figure: survival
+- Raw data: hpc1:/data/tcga/clin_2024.h5, table "patients"
+- Extraction: extract.py, run on hpc1
+- Plot data: survival.csv
+- Method: patients with < 30 days of follow-up removed (512 → 487)
+  n = patients; band = 95% confidence interval (Greenwood)
+- Redraw: python plot.py
+```
+
+- **Figure**: picture names without suffix; several if one script draws several.
+- **Raw data**: machine and full path. Never copy raw data into the folder.
+- **Plot data**: every file the plotting script reads, helper modules included. Names with spaces go in backticks.
+- **Method**: filters with counts before and after, what n counts, what centre and error bars show, tests, smoothing, normalisation, units. Take this from the code that ran, not from memory.
+- **Redraw**: runs inside the folder. If plain `python` lacks the packages, use the full path of the right one. For hand-made figures write `none (assembled in Illustrator)`.
+- Optional: **Model** (which model or checkpoint each name in the figure stands for), **Extraction**, **Environment**.
+- Write "unknown" (不清楚) for whatever you cannot establish, and tell the user. Never guess.
+
+## Figure numbers
+
+They live only in `figures.txt` at the top of the project, one line per picture. Renumbering means editing this file and nothing else.
+
+```
+Fig 2c   = figures/survival/survival
+Fig 4c,d = figures/profiles/profiles
+SI Fig 9 = figures/parity/parity
+```
+
+## Other requests
+
+- **An old version**: `fig.py old "Fig 2b"` (or the folder) lists versions, `fig.py old "Fig 2b" 3` puts version 3 into `fig-draft/`. Show it to the user; if they want it back, run the command it prints.
+- **Existing figure folders**: leave them where they are. Add the README block at the top of the existing README, keep the rest of the text, then `fig.py save <folder> [<folder> ...]`.
+- **Submission package**: `fig.py export`. It exports all numbered figures or, if anything is wrong, lists everything to fix and writes nothing. Pass its notes on to the user, and offer to translate any Chinese text it names.
+- **Where a figure came from**: look it up in `figures.txt` and read that folder's README.
