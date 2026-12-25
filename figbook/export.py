@@ -17,10 +17,11 @@ import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Set, Tuple
 
 from . import FigError
 from .history import History
+from .names import internal_names, mentions
 from .numbering import Entry, file_tag, find_figure, read_numbers
 from .privacy import PLACEHOLDER, hide_paths
 from .project import NUMBERS
@@ -30,7 +31,7 @@ from .tables import Table, is_table, read_table
 from .xlsx import Sheet, sheet_names, write_workbook
 
 _CHINESE = re.compile("[\u4e00-\u9fff]")
-_TEXT = {".md", ".py", ".r", ".m", ".jl", ".sh", ".csv", ".tsv", ".dat", ".txt"}
+_TEXT = {".md", ".py", ".r", ".m", ".jl", ".sh", ".slurm", ".csv", ".tsv", ".dat", ".txt", ".json", ".yaml", ".yml"}
 
 _INTRODUCTION = f"""\
 # Figures, source data and code
@@ -212,9 +213,30 @@ def _save_versions(root: Path, items: List[Item], name: str) -> None:
 def _notices(items: List[Item], target: Path) -> List[str]:
     notices = [f"{name} is not a table, so it is only in code/{item.tag} and not in an Excel file"
                for item in items for name in item.figure.data if not is_table(Path(name)) and not name.endswith(".py")]
-    chinese = [path.relative_to(target).as_posix() for path in sorted(target.rglob("*"))
-               if path.suffix.lower() in _TEXT and _CHINESE.search(path.read_text(encoding="utf-8", errors="ignore"))]
+    names = {name for item in items for name in _names_in(item.figure)}
+    chinese: List[str] = []
+    places: Dict[str, List[str]] = {}
+    for path in sorted(target.rglob("*")):
+        if path.suffix.lower() in _TEXT:
+            where, text = path.relative_to(target).as_posix(), path.read_text(encoding="utf-8", errors="ignore")
+            if _CHINESE.search(text):
+                chinese.append(where)
+            for name, line in mentions(names, text):
+                places.setdefault(name, []).append(f"{where} line {line}")
+    notices += [f'"{name}" may be the name of a server or account: ' + ", ".join(found[:3])
+                + (f", and {len(found) - 3} more" if len(found) > 3 else "") for name, found in sorted(places.items())]
     if chinese:
         notices.append(f"{len(chinese)} files contain Chinese text, which journals may want in English: "
                        + ", ".join(chinese[:3]) + (", ..." if len(chinese) > 3 else ""))
     return notices
+
+
+def _names_in(figure: Figure) -> Set[str]:
+    """Server and account names, from the files as they are in the project, with all paths."""
+    found: Set[str] = set()
+    for path in (figure.folder / name for name in figure.files if Path(name).suffix.lower() in _TEXT):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        if is_table(path):          # can be large, and only comments mention servers
+            text = "\n".join(line for line in text.splitlines() if line.startswith("#"))
+        found |= internal_names(text)
+    return found

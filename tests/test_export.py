@@ -115,6 +115,18 @@ class Export(unittest.TestCase):
         self.assertIn("- Raw data: RAW_DATA/raw.npz\n", readme)
         self.assertNotIn("hpc1", readme + self.text("README.md"))
 
+    def test_server_names_that_stay_are_pointed_out(self):
+        folder = make_figure(self.root / "a", Extraction="pull.py, run on hpc1")
+        (folder / "pull.py").write_text("# needs 2 h on hpc1\nhost = 'hpc1'\n# scp ann@node7:run/x.npz .\n")
+        (folder / "points.csv").write_text("# made on hpc1\nx,y\n1,2\n3,4\n", encoding="utf-8")
+        (folder / "plot.py").write_text(script().replace("open('points.csv')", "list(open('points.csv'))[1:]"))
+        self.numbers("Fig 1 = a/curve\n")
+        self.assertEqual(export(self.root, self.target).notices, [
+            '"ann" may be the name of a server or account: code/Fig1/pull.py line 3',
+            '"hpc1" may be the name of a server or account: code/Fig1/README.md line 3, code/Fig1/points.csv line 1, '
+            'code/Fig1/pull.py line 1, and 1 more',
+            '"node7" may be the name of a server or account: code/Fig1/pull.py line 3'])
+
     def test_every_problem_is_listed_and_nothing_is_written(self):
         make_figure(self.root / "a")
         make_figure(self.root / "b")
