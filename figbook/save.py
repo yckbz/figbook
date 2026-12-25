@@ -42,7 +42,7 @@ def save(root: Path, source: Path, target: Path, note: str = "") -> Saved:
     names = folder_files(figures)
     if source != target:
         _replace(history, source, target, figures, names)
-    changed = history.save(target, names, note or "saved")
+    changed = history.save(target, names, note)
     labels = [entry.label for entry in find_entries(root, target)]
     return Saved(target, len(history.versions(target)), changed, labels)
 

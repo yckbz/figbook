@@ -28,6 +28,7 @@ _SETTINGS = {
     "user.name": "figbook",
     "user.email": "figbook@localhost",
     "commit.gpgsign": "false",
+    "commit.cleanup": "whitespace",
     "core.hooksPath": os.devnull,
     "core.autocrlf": "false",
     "core.quotepath": "false",
@@ -64,7 +65,7 @@ class History:
             self._git("add", "--force", "--", *wanted)
             changed = self._git("diff", "--cached", "--name-only", "--no-renames", "-z", "--", where)
             if changed:
-                self._commit(note, f"Folder: {where}")
+                self._commit(note.strip() or "saved", f"Folder: {where}")
         return [os.path.relpath(path, where) for path in changed.split("\0") if path]
 
     def versions(self, folder: Path) -> List[Version]:

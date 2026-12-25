@@ -124,6 +124,18 @@ class Versions(unittest.TestCase):
             self.assertEqual(self.read(f"out/{folder.name}/README.md"), folder.name)
             self.assertEqual(self.history.save(folder, ["README.md"], "again"), [])
 
+    def test_blank_note(self):
+        self.write("a/README.md", "x")
+        self.history.save(self.root / "a", ["README.md"], " \n")
+        self.assertEqual([v.note for v in self.history.versions(self.root / "a")], ["saved"])
+
+    def test_note_is_kept_as_typed_whatever_the_user_configured(self):
+        self.write("home/.gitconfig", "[commit]\n\tcleanup = strip\n")
+        self.write("a/README.md", "x")
+        with mock.patch.dict(os.environ, {"HOME": str(self.root / "home")}):
+            self.history.save(self.root / "a", ["README.md"], "#2 from the referee")
+        self.assertEqual([v.note for v in self.history.versions(self.root / "a")], ["#2 from the referee"])
+
     def test_mark_keeps_the_figure_numbers(self):
         self.write("figures.txt", "Fig 1 = a/x\n")
         self.history.mark("export-1")
