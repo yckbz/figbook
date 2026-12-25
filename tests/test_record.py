@@ -1,3 +1,4 @@
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,6 +65,13 @@ class ReadFigures(unittest.TestCase):
             '- Figure: a\n- Plot data: p.dat\n- Redraw: ~/env/bin/python plot.py p.dat out "it6 (γ 1e7)"\n',
             "plot.py", "p.dat")
         self.assertEqual(figure.scripts, ["plot.py"])
+
+    def test_files_outside_the_folder_never_belong_to_the_figure(self):
+        [figure] = self.write(
+            f"- Figure: a\n- Plot data: {sys.executable} ../b.csv\n- Extraction: {sys.executable}\n"
+            f"- Redraw: {sys.executable} plot.py ../other.py\n", "plot.py")
+        self.assertEqual(figure.scripts, ["plot.py"])
+        self.assertEqual(figure.files, ["README.md", "plot.py"])
 
     def test_files_lists_only_what_belongs_to_the_figure(self):
         [figure] = self.write(

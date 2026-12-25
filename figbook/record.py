@@ -84,24 +84,33 @@ class Figure:
     def scripts(self) -> List[str]:
         """Scripts named in the redraw command that live in this folder."""
         return [word for word in split_command(self.command or "")
-                if word not in self.data and (self.folder / word).is_file()]
+                if word not in self.data and self._has(word)]
 
     @property
     def extractors(self) -> List[str]:
         """Extraction scripts kept in this folder; those that live only on a server are skipped."""
-        return [n for n in _names(self["extraction"]) if (self.folder / n).is_file()]
+        return [name for name in _names(self["extraction"]) if self._has(name)]
 
     def picture_files(self, picture: str) -> List[str]:
         """The formats that exist for one picture, best for submission first."""
         names = [picture + suffix for suffix in PICTURE_SUFFIXES]
-        return [n for n in names if (self.folder / n).is_file()]
+        return [n for n in names if self._has(n)]
 
     @property
     def files(self) -> List[str]:
         """Every existing file that belongs to this block. Only these enter the history."""
         pictures = [f for p in self.pictures for f in self.picture_files(p)]
         names = [README, *self.scripts, *self.extractors, *self.data, *pictures]
-        return [n for n in dict.fromkeys(names) if (self.folder / n).is_file()]
+        return [n for n in dict.fromkeys(names) if self._has(n)]
+
+    def _has(self, name: str) -> bool:
+        return is_inside(name) and (self.folder / name).is_file()
+
+
+def is_inside(name: str) -> bool:
+    """Whether a file name stays within the figure folder. The interpreter in a redraw command,
+    /usr/bin/python3, does not."""
+    return not os.path.isabs(name) and os.path.normpath(name).split(os.sep)[0] != ".."
 
 
 def read_figures(folder: Path) -> List[Figure]:
