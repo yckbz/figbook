@@ -85,6 +85,11 @@ class ReadFigures(unittest.TestCase):
             "plot.py", "p.dat")
         self.assertEqual(figure.scripts, ["plot.py"])
 
+    def test_names_that_start_with_a_dot_and_slash(self):
+        [figure] = self.write("- Figure: ./a\n- Plot data: ./p.dat\n- Redraw: ./plot.py ./p.dat\n", "plot.py", "p.dat", "a.png")
+        self.assertEqual((figure.pictures, figure.data, figure.scripts), (["a"], ["p.dat"], ["plot.py"]))
+        self.assertEqual(figure.files, ["README.md", "plot.py", "p.dat", "a.png"])
+
     def test_files_outside_the_folder_never_belong_to_the_figure(self):
         [figure] = self.write(
             f"- Figure: a\n- Plot data: {sys.executable} ../b.csv\n- Extraction: {sys.executable}\n"

@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,7 @@ from unittest import mock
 from figbook import FigError
 from figbook.export import export
 from figbook.history import History
+from figbook.save import fetch
 
 from .drawing import draw, make_figure, png, readme, script
 from .reading import read_workbook
@@ -69,6 +71,18 @@ class Export(unittest.TestCase):
         # Neither git nor every archive keeps empty folders
         self.assertEqual([p.name for p in (self.target / "code/Fig1/out").iterdir()], [".gitkeep"])
         subprocess.run([sys.executable, "plot.py"], cwd=self.target / "code/Fig1", check=True)
+
+    @unittest.skipIf(os.name == "nt", "Windows has no executable files")
+    def test_executable_script_stays_executable(self):
+        folder = make_figure(self.root / "a", Redraw="./plot.py")
+        (folder / "plot.py").write_text("#!/usr/bin/env python3\n" + script(), encoding="utf-8")
+        (folder / "plot.py").chmod(0o755)
+        self.numbers("Fig 1 = a/curve\n")
+        export(self.root, self.target)
+        self.assertIn("- Redraw: ./plot.py\n", self.text("code/Fig1/README.md"))
+        subprocess.run("./plot.py", shell=True, cwd=self.target / "code/Fig1", check=True)
+        old = fetch(self.root, folder, History(self.root).versions(folder)[0])
+        subprocess.run("./plot.py", shell=True, cwd=old, check=True)
 
     def test_internal_paths_do_not_leave(self):
         folder = self.root / "a"

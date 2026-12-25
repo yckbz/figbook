@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import glob
 import os
+import posixpath
 import re
 import shlex
 from dataclasses import dataclass
@@ -94,8 +95,8 @@ class Figure:
     @property
     def scripts(self) -> List[str]:
         """Scripts named in the redraw command that live in this folder."""
-        return [word for word in split_command(self.command or "")
-                if word not in self.data and self._has(word)]
+        words = map(posixpath.normpath, split_command(self.command or ""))
+        return [word for word in words if word not in self.data and self._has(word)]
 
     @property
     def extractors(self) -> List[str]:
@@ -177,4 +178,5 @@ def _names(value: str) -> List[str]:
     commas. Names that contain spaces or brackets go in backticks."""
     if _NONE.match(re.sub(_ASIDE, " ", value).strip()):
         return []
-    return [quoted or plain for quoted, plain in _NAME.findall(value) if quoted or plain]
+    names = [quoted or plain for quoted, plain in _NAME.findall(value)]
+    return [posixpath.normpath(name) for name in names if name]

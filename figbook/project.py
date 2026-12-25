@@ -25,6 +25,10 @@ def is_draft(root: Path, folder: Path) -> bool:
     return (root / DRAFTS).resolve() in folder.resolve().parents
 
 
+def make_executable(path: Path) -> None:
+    path.chmod(path.stat().st_mode | 0o100)
+
+
 def make_drafts_folder(root: Path) -> Path:
     """The drafts folder ignores itself, so it never shows up in the user's own repository."""
     drafts = root / DRAFTS

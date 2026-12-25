@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import os
+import posixpath
 import re
 import shutil
 import tempfile
@@ -132,7 +133,7 @@ def _write_code(item: Item, folder: Path) -> None:
 def _portable_command(figure: Figure) -> str:
     """The redraw command with "/home/ann/envs/plot/bin/python" reduced to "python"."""
     program = (split_command(figure.command or "") or [""])[0]
-    if program in figure.scripts:
+    if posixpath.normpath(program) in figure.scripts:
         return figure["redraw"]
     return re.sub(r"""^(`?)("[^"]*[/\\]|'[^']*[/\\]|\S*[/\\])([^/\\\s"']+)["']?""", r"\1\3", figure["redraw"])
 

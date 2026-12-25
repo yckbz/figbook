@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Iterable, Iterator, List
 
 from . import FigError
-from .project import HISTORY, NUMBERS
+from .project import HISTORY, NUMBERS, make_executable
 from .record import README
 
 try:
@@ -91,6 +91,8 @@ class History:
                     copy = target / os.path.relpath(member.name, where)
                     copy.parent.mkdir(parents=True, exist_ok=True)
                     copy.write_bytes(source.read())
+                    if member.mode & 0o100:
+                        make_executable(copy)
 
     def mark(self, name: str) -> None:
         """Tag the present state of all figures and of figures.txt, e.g. when exporting."""

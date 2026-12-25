@@ -11,7 +11,7 @@ from typing import List, Optional, Sequence
 
 from .png import same_picture
 from .privacy import hide_paths_in_bytes, outside_paths
-from .project import DRAFTS, make_drafts_folder
+from .project import DRAFTS, make_drafts_folder, make_executable
 from .record import REQUIRED, Figure, field_label, is_inside
 from .tables import is_table, read_table
 
@@ -63,6 +63,8 @@ def stage(figure: Figure, target: Path, names: List[str]) -> None:
         copy = target / name
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_bytes(hide_paths_in_bytes((figure.folder / name).read_bytes()))
+        if os.access(figure.folder / name, os.X_OK):
+            make_executable(copy)
 
 
 def make_picture_folders(figure: Figure, target: Path) -> List[Path]:
