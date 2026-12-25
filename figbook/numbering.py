@@ -42,7 +42,8 @@ class Entry:
 
 
 def file_tag(title: str) -> str:
-    return re.sub(r"[^\w-]", "", title)
+    """"SI Fig. 9" -> "SIFig9"; "Fig 3.1", as in a thesis, -> "Fig3-1"."""
+    return re.sub(r"[^\w-]", "", re.sub(r"(?<=\d)\.(?=\d)", "-", title))
 
 
 def read_numbers(root: Path) -> Tuple[List[Entry], List[str]]:
@@ -105,6 +106,6 @@ def _expand(panels: str) -> str:
 
 
 def _slots(entry: Entry) -> List[Tuple[str, str]]:
-    """What the entry occupies, independent of spelling: "Fig. 2" and "fig 2" are the same."""
+    """What the entry occupies, independent of spelling: "Fig. 2A" and "fig 2a" are the same."""
     title = file_tag(entry.title).lower()
-    return [(title, panel) for panel in entry.panels or [""]]
+    return [(title, panel.lower()) for panel in entry.panels or [""]]

@@ -40,6 +40,14 @@ class Numbering(unittest.TestCase):
         _, [problem] = self.numbers("\nFig 2a data/x\n")
         self.assertIn("line 2 is not", problem)
 
+    def test_case_does_not_make_a_different_panel(self):
+        _, [problem] = self.numbers("Fig 1a = x\nFig 1A = y\n")
+        self.assertIn("already used on line 1", problem)
+
+    def test_thesis_numbers_with_a_dot(self):
+        entries, problems = self.numbers("Fig 3.1 = x\nFig 31 = y\nFig 3.1b = z\n")
+        self.assertEqual(([entry.tag for entry in entries], problems), (["Fig3-1", "Fig31", "Fig3-1b"], []))
+
     def test_finds_the_block_even_when_the_picture_sits_in_a_subfolder(self):
         self.folder("co/fes", "- Figure: m1/pair m2/pair\n- Redraw: python p.py\n\n- Figure: other\n")
         [first, second], _ = self.numbers("Fig 1 = co/fes/m2/pair\nFig 2 = co/fes/other\n")
