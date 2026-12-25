@@ -56,12 +56,13 @@ One block per plotting script. Only origin and method: no results, interpretatio
 
 ## Figure numbers
 
-They live only in `figures.txt` at the top of the project, one line per picture. Renumbering means editing this file and nothing else.
+They live only in `figures.txt` at the top of the project, one line per picture. Renumbering means editing this file and nothing else. Leave the old number behind as a comment, and turn the line of a picture that loses its number into a comment too, because reviewers go on using the old numbers.
 
 ```
-Fig 2c   = figures/survival/survival
+Fig 2c   = figures/survival/survival    # was Fig 3a
 Fig 4c,d = figures/profiles/profiles
 SI Fig 9 = figures/parity/parity
+# dropped: SI Fig 2 = figures/spread/spread
 ```
 
 ## Other requests
@@ -69,4 +70,4 @@ SI Fig 9 = figures/parity/parity
 - **An old version**: `fig.py old "Fig 2b"` (or the folder) lists versions, `fig.py old "Fig 2b" 3` puts version 3 into `fig-draft/`. Show it to the user; if they want it back, run the command it prints.
 - **Existing figure folders**: leave them where they are. Add the README block at the top of the existing README, keep the rest of the text, then `fig.py save <folder> [<folder> ...]`. Before this first save change only what `save` asks for, so that the history has the folder as you found it.
 - **Submission package**: `fig.py export`. It exports all numbered figures or, if anything is wrong, lists everything to fix and writes nothing. Pass its notes on to the user, and offer to translate any Chinese text it names. Then search the package yourself for every server, account and group name you know from this project, because the notes only list names that are easy to recognise. Reword what you find in the figure it comes from, like any other change, and export again. First make sure that a saved version has the original wording: it may be the only record of where the data came from.
-- **Where a figure came from**: look it up in `figures.txt` and read that folder's README.
+- **Where a figure came from**: look it up in `figures.txt`, for an old number in the comments, and read that folder's README.
