@@ -29,6 +29,11 @@ class Workbook(unittest.TestCase):
                        ["=1+1", "2"], ["1e999", "1"], ["a & b <c>", "\u6cbb\u7597\u7ec4"]):
             self.assertEqual(self.column(*values), values)
 
+    def test_values_that_keep_a_column_from_being_numbers(self):
+        rows = [["1", "a", "007", "1", ""], ["2", "b", "012", "<0.1", "3"], ["nan", "3", "100", "2", "4"]]
+        self.assertEqual(Sheet("s", ["n", "name", "code", "p", "gap"], rows).strays(), {"p": ["<0.1"]})
+        self.assertEqual(Sheet("s", ["a"], [["1", "x"], ["2"], ["3", "4"], ["-"]]).strays(), {"a": ["-"]})
+
     def test_control_characters_do_not_break_the_file(self):
         self.assertEqual(self.column("a\x00b\x1f", "tab\there"), ["ab", "tab\there"])
 

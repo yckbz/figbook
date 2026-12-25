@@ -129,6 +129,13 @@ class Export(unittest.TestCase):
         self.assertIn("2 files contain Chinese text", exported.notices[1])
         self.assertTrue(exported.notices[1].endswith(": README.md, code/Fig1/README.md"))
 
+    def test_numbers_that_become_text_are_pointed_out(self):
+        make_figure(self.root / "a", **{"Plot data": "points.csv p.csv"})
+        (self.root / "a/p.csv").write_text("gene,p\nA,0.5\nB,<0.001\nC,0.2\n")
+        self.numbers("Fig 1a = a/curve\n")
+        self.assertEqual(export(self.root, self.target).notices, [
+            'source_data/Fig1.xlsx, sheet "a p": column "p" is stored as text because of "<0.001"'])
+
     def test_table_too_long_for_excel_becomes_csv(self):
         make_figure(self.root / "a")
         self.numbers("Fig 1a = a/curve\n")

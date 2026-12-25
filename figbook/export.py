@@ -78,22 +78,24 @@ def export(root: Path, target: Path) -> Exported:
         problems = check_all(root, [item.figure for item in items], Path(temp))
         if problems:
             raise FigError(_nothing_exported(problems))
-        _build(root, items, Path(temp), target)
-    return Exported(target, sum(len(item.entries) for item in items), _notices(items, target))
+        notices = _build(root, items, Path(temp), target)
+    return Exported(target, sum(len(item.entries) for item in items), notices + _notices(items, target))
 
 
-def _build(root: Path, items: List[Item], drawn: Path, target: Path) -> None:
-    """Write everything next to the target first, so that it only ever appears complete."""
+def _build(root: Path, items: List[Item], drawn: Path, target: Path) -> List[str]:
+    """Write everything next to the target first, so that it only ever appears complete. Returns
+    what is worth a look in the source data."""
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".unfinished-", dir=target.parent) as temp:
         package = Path(temp, "package")
         for item in items:
             _write_code(item, package / "code" / item.tag)
             _copy_pictures(root, item, drawn, package / "figures")
-        _write_source_data(items, package)
+        notices = _write_source_data(items, package)
         _write_table(items, package / README)
         _save_versions(root, items, target.name)
         package.rename(target)
+    return notices
 
 
 def _collect(root: Path) -> List[Item]:
@@ -148,7 +150,7 @@ def _copy_pictures(root: Path, item: Item, drawn: Path, folder: Path) -> None:
         shutil.copyfile(source / best, folder / (entry.tag + os.path.splitext(best)[1]))
 
 
-def _write_source_data(items: List[Item], package: Path) -> None:
+def _write_source_data(items: List[Item], package: Path) -> List[str]:
     # figure -> data file in the project -> its panels and its copy in the package
     books: Dict[str, Dict[Path, Tuple[str, Path]]] = {}
     for item in items:
@@ -159,12 +161,11 @@ def _write_source_data(items: List[Item], package: Path) -> None:
                 panels += "".join(p for p in entry.panels if p not in panels)
                 book[item.figure.folder / name] = panels, package / "code" / item.tag / name
     (package / "source_data").mkdir()
-    for title, files in books.items():
-        if files:
-            _write_book(package / "source_data", title, list(files.values()))
+    return [notice for title, files in books.items() if files
+            for notice in _write_book(package / "source_data", title, list(files.values()))]
 
 
-def _write_book(folder: Path, title: str, files: List[Tuple[str, Path]]) -> None:
+def _write_book(folder: Path, title: str, files: List[Tuple[str, Path]]) -> List[str]:
     names = sheet_names(["Contents", *(f"{panels} {path.stem}".strip() for panels, path in files)])[1:]
     contents = Sheet("Contents", ["Sheet", "Panels", "Data file", "Notes"], [])
     sheets = [contents]
@@ -178,6 +179,9 @@ def _write_book(folder: Path, title: str, files: List[Tuple[str, Path]]) -> None
             _write_csv(folder / name, table)
         contents.rows.append([name, ",".join(panels), path.name, "\n".join(table.notes)])
     write_workbook(folder / f"{title}.xlsx", sheets)
+    return [f'source_data/{title}.xlsx, sheet "{sheet.name}": column "{column}" is stored as text because of '
+            + ", ".join(f'"{value}"' for value in values[:3])
+            for sheet in sheets[1:] for column, values in sheet.strays().items()]
 
 
 def _write_csv(path: Path, table: Table) -> None:

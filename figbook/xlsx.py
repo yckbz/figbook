@@ -38,6 +38,21 @@ class Sheet:
     def fits(self) -> bool:
         return len(self.rows) < MAX_ROWS and len(self.columns) <= MAX_COLUMNS
 
+    def values(self, index: int) -> List[str]:
+        """What a column holds, missing values left out."""
+        cells = (row[index].strip() for row in self.rows if index < len(row))
+        return [cell for cell in cells if cell.lower() not in _MISSING]
+
+    def strays(self) -> Dict[str, List[str]]:
+        """Columns that look like numbers but are written as text because of a few other values."""
+        found = {}
+        for index, name in enumerate(self.columns):
+            values = self.values(index)
+            others = [value for value in values if not _is_number(value)]
+            if 0 < len(others) < len(values) / 2:
+                found[name] = list(dict.fromkeys(others))
+        return found
+
 
 def write_workbook(path: Path, sheets: Sequence[Sheet]) -> None:
     names = sheet_names([sheet.name for sheet in sheets])
@@ -66,7 +81,7 @@ def write_workbook(path: Path, sheets: Sequence[Sheet]) -> None:
 
 def _rows(sheet: Sheet) -> Iterator[str]:
     letters = [_column_letters(i) for i in range(max([len(sheet.columns), *map(len, sheet.rows)]))]
-    numeric = [_is_numeric([row[i] for row in sheet.rows if i < len(row)]) for i in range(len(letters))]
+    numeric = [bool(values) and all(map(_is_number, values)) for values in map(sheet.values, range(len(letters)))]
     yield _row(1, [_text(letters[i], 1, name) for i, name in enumerate(sheet.columns)])
     for number, row in enumerate(sheet.rows, 2):
         yield _row(number, [(numeric[i] and _number(letters[i], number, value)) or _text(letters[i], number, value)
@@ -89,11 +104,8 @@ def _number(column: str, row: int, value: str) -> Optional[str]:
     return f'<c r="{column}{row}"><v>{exact}</v></c>'
 
 
-def _is_numeric(values: List[str]) -> bool:
-    values = [value.strip() for value in values]
-    present = [value for value in values if value.lower() not in _MISSING]
-    return bool(present) and all(
-        _NUMBER.match(v) and not _CODE.match(v) and abs(float(v)) != float("inf") for v in present)
+def _is_number(value: str) -> bool:
+    return bool(_NUMBER.match(value)) and not _CODE.match(value) and abs(float(value)) != float("inf")
 
 
 def _column_letters(index: int) -> str:
