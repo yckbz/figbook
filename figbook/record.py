@@ -1,0 +1,156 @@
+"""Read the README of a figure folder.
+
+A README has one block per plotting script. A block starts at "- Figure:" and holds one field per
+line, in English or Chinese (see FIELDS); indented lines continue the field above:
+
+    - Figure: survival
+    - Raw data: hpc1:/data/tcga/clin.h5
+    - Plot data: points.csv
+    - Method: patients with < 30 days of follow-up removed
+      band = 95% confidence interval
+    - Redraw: python plot.py
+
+Everything outside the blocks is ignored.
+"""
+from __future__ import annotations
+
+import glob
+import os
+import re
+import shlex
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, List, Optional
+
+README = "README.md"
+
+# key -> accepted labels; the first one is used in exported packages
+FIELDS = {
+    "figure": ("Figure", "图"),
+    "raw": ("Raw data", "原始数据"),
+    "model": ("Model", "模型"),
+    "extraction": ("Extraction", "提取"),
+    "data": ("Plot data", "绘图数据"),
+    "method": ("Method", "口径"),
+    "environment": ("Environment", "环境"),
+    "redraw": ("Redraw", "重画"),
+}
+REQUIRED = ("figure", "raw", "data", "method", "redraw")
+
+# In order of preference for submission
+PICTURE_SUFFIXES = (".pdf", ".svg", ".eps", ".tiff", ".tif", ".png", ".jpg", ".jpeg")
+
+_KEY_BY_LABEL = {label.lower(): key for key, labels in FIELDS.items() for label in labels}
+_FIELD_LINE = re.compile(
+    r"^\s?[-*]\s+\**(" + "|".join(_KEY_BY_LABEL) + r")\**\s*[:：]\**\s*(.*)$", re.IGNORECASE)
+_NAME = re.compile(r"`([^`]+)`|([^\s,，、;；`]+)")
+_ASIDE = re.compile(r"（[^（）]*）|\([^()]*\)")
+_NONE = re.compile(r"^(none\b|n/a\b|无)", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Figure:
+    """One README block: a plotting script and the picture(s) it draws."""
+
+    folder: Path
+    fields: Dict[str, str]
+
+    def __getitem__(self, key: str) -> str:
+        return self.fields.get(key, "")
+
+    @property
+    def pictures(self) -> List[str]:
+        """Picture names without suffix."""
+        return [drop_picture_suffix(name) for name in _names(self["figure"])]
+
+    @property
+    def data(self) -> List[str]:
+        """Files the script reads. Wildcards are expanded; a name that matches nothing is kept
+        so that it can be reported."""
+        found: List[str] = []
+        for name in _names(self["data"]):
+            matches = sorted(glob.glob(str(self.folder / name)))
+            found += [os.path.relpath(m, self.folder) for m in matches] or [name]
+        return list(dict.fromkeys(found))
+
+    @property
+    def command(self) -> Optional[str]:
+        """The redraw command, or None when the README says "none (reason)"."""
+        lines = self["redraw"].splitlines()
+        first = lines[0].strip().strip("`").strip() if lines else ""
+        return None if not first or _NONE.match(first) else first
+
+    @property
+    def scripts(self) -> List[str]:
+        """Scripts named in the redraw command that live in this folder."""
+        return [word for word in split_command(self.command or "")
+                if word not in self.data and (self.folder / word).is_file()]
+
+    @property
+    def extractors(self) -> List[str]:
+        """Extraction scripts kept in this folder; those that live only on a server are skipped."""
+        return [n for n in _names(self["extraction"]) if (self.folder / n).is_file()]
+
+    def picture_files(self, picture: str) -> List[str]:
+        """The formats that exist for one picture, best for submission first."""
+        names = [picture + suffix for suffix in PICTURE_SUFFIXES]
+        return [n for n in names if (self.folder / n).is_file()]
+
+    @property
+    def files(self) -> List[str]:
+        """Every existing file that belongs to this block. Only these enter the history."""
+        pictures = [f for p in self.pictures for f in self.picture_files(p)]
+        names = [README, *self.scripts, *self.extractors, *self.data, *pictures]
+        return [n for n in dict.fromkeys(names) if (self.folder / n).is_file()]
+
+
+def read_figures(folder: Path) -> List[Figure]:
+    """The blocks of a figure folder; empty when there is no README or no block."""
+    path = folder / README
+    if not path.is_file():
+        return []
+    return [Figure(folder, fields) for fields in _parse(path.read_text(encoding="utf-8"))]
+
+
+def field_label(key: str) -> str:
+    """How messages name a field: "Raw data / 原始数据"."""
+    return " / ".join(FIELDS[key])
+
+
+def split_command(command: str) -> List[str]:
+    try:
+        return shlex.split(command)
+    except ValueError:          # unbalanced quotes
+        return command.split()
+
+
+def drop_picture_suffix(name: str) -> str:
+    stem, suffix = os.path.splitext(name)
+    return stem if suffix.lower() in PICTURE_SUFFIXES else name
+
+
+def _parse(text: str) -> List[Dict[str, str]]:
+    blocks: List[Dict[str, str]] = []
+    current: Optional[str] = None
+    for line in text.splitlines():
+        match = _FIELD_LINE.match(line)
+        if match:
+            current = _KEY_BY_LABEL[match.group(1).lower()]
+            if current == "figure":
+                blocks.append({})
+            if blocks:
+                blocks[-1][current] = match.group(2).strip()
+        elif blocks and current and line.startswith("  ") and line.strip():
+            blocks[-1][current] = (blocks[-1][current] + "\n" + line.strip()).strip()
+        else:
+            current = None
+    return blocks
+
+
+def _names(value: str) -> List[str]:
+    """File names in a field: remarks in brackets are dropped, the rest is split at spaces and
+    commas. Names that contain spaces go in backticks."""
+    value = _ASIDE.sub(" ", value).strip()
+    if _NONE.match(value):
+        return []
+    return [quoted or plain for quoted, plain in _NAME.findall(value)]
