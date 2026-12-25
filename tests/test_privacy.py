@@ -33,6 +33,8 @@ class HidePaths(unittest.TestCase):
 
     def test_server_names_go_with_the_path(self):
         self.check("on hpc1:/scratch/grp/tcga/clin.h5", "on RAW_DATA/clin.h5")
+        self.check("服务器 hpc1：/home/ann/run/x.npz", "服务器 RAW_DATA/x.npz")
+        self.check("原始数据：/home/ann/run/x.npz", "原始数据：RAW_DATA/x.npz")
         self.check("- Raw data: login.hpc.edu.cn:/lab7/ann/x.npz", "- Raw data: RAW_DATA/x.npz")
         self.check("open('10.1.2.3:/lab7/ann/x.npz')", "open('RAW_DATA/x.npz')")
         self.check("服务器my_hpc:/lab7/ann/x.npz", "服务器RAW_DATA/x.npz")

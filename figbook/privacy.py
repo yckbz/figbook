@@ -16,7 +16,7 @@ from typing import Iterator, List, Tuple
 PLACEHOLDER = "RAW_DATA"
 
 # "hpc1:" or "ann@login.hpc.edu:" in front of a path, but not the variable in $PATH:/home/ann/bin
-_HOST = r"(?:(?<![A-Za-z0-9_.@$}-])(?:[A-Za-z0-9_.-]+@)?[A-Za-z0-9_.-]+:)?"
+_HOST = r"(?:(?<![A-Za-z0-9_.@$}-])(?:[A-Za-z0-9_.-]+@)?[A-Za-z0-9_.-]+[:：])?"
 _NAME = r"[^/\\\s'\"`<>|,;:，；：、（）()]+"
 # After these a slash only continues something: a/b/c, ../a/b, {folder}/a/b, */a/b. It is part of the
 # search and not of _is_path, because judging every slash of a long line on its own takes forever.
