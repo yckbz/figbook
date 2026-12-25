@@ -1,0 +1,69 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from figbook.numbering import find_figure, labels_in, read_numbers
+from figbook.project import find_root
+
+
+class Numbering(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+
+    def numbers(self, text):
+        (self.root / "figures.txt").write_text(text, encoding="utf-8")
+        return read_numbers(self.root)
+
+    def folder(self, path, readme):
+        (self.root / path).mkdir(parents=True)
+        (self.root / path / "README.md").write_text(readme, encoding="utf-8")
+
+    def test_labels_and_file_tags(self):
+        entries, problems = self.numbers(
+            "# main text\nFig 2c = a/energy\nFig 4c,d = a/cs   # two panels\nFig. 5a-c = a/x.pdf\n"
+            "SI Fig 9 = b/parity\nExtended Data Fig. 1 = c/ed\nFig S3b = c/s\n图 6 = c/t\nGraphical abstract = c/ga\n")
+        self.assertEqual(problems, [])
+        self.assertEqual([e.tag for e in entries], [
+            "Fig2c", "Fig4cd", "Fig5abc", "SIFig9", "ExtendedDataFig1", "FigS3b", "图6", "Graphicalabstract"])
+        self.assertEqual(entries[1].label, "Fig 4c,d")
+        self.assertEqual(entries[2].picture, os.path.normpath("a/x"))
+
+    def test_duplicates_are_reported_even_when_spelled_differently(self):
+        entries, problems = self.numbers("Fig 2a-c = x\nFig. 2b = y\nFig 2d = z\n")
+        self.assertEqual([e.tag for e in entries], ["Fig2abc", "Fig2d"])
+        self.assertEqual(problems, ["figures.txt line 2: Fig. 2b is already used on line 1"])
+
+    def test_unreadable_line_is_named(self):
+        _, [problem] = self.numbers("\nFig 2a data/x\n")
+        self.assertIn("line 2 is not", problem)
+
+    def test_finds_the_block_even_when_the_picture_sits_in_a_subfolder(self):
+        self.folder("co/fes", "- Figure: m1/pair m2/pair\n- Redraw: python p.py\n\n- Figure: other\n")
+        [first, second], _ = self.numbers("Fig 1 = co/fes/m2/pair\nFig 2 = co/fes/other\n")
+        self.assertEqual(find_figure(self.root, first).command, "python p.py")
+        self.assertEqual(find_figure(self.root, second).pictures, ["other"])
+        self.assertEqual(labels_in(self.root, self.root / "co/fes"), ["Fig 1", "Fig 2"])
+
+    def test_unregistered_picture_says_what_is_missing(self):
+        self.folder("a", "- Figure: x\n")
+        [entry], _ = self.numbers("Fig 1 = a/y\n")
+        with self.assertRaisesRegex(LookupError, "line 1: a/y is not registered .*- Figure: y"):
+            find_figure(self.root, entry)
+
+
+class Root(unittest.TestCase):
+    def test_marker_then_drafts_folder_then_current_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            (root / "p/fig-draft/x").mkdir(parents=True)
+            self.assertEqual(find_root(root / "p/fig-draft/x"), root / "p")
+            self.assertEqual(find_root(root / "p"), Path.cwd())
+            (root / "figures.txt").touch()
+            self.assertEqual(find_root(root / "p"), root)
+
+
+if __name__ == "__main__":
+    unittest.main()
