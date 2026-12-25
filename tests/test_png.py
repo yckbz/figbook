@@ -1,0 +1,30 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from figbook.png import same_picture
+
+from .drawing import png
+
+
+class SamePicture(unittest.TestCase):
+    def same(self, a, b):
+        with tempfile.TemporaryDirectory() as temp:
+            one, two = Path(temp, "a.png"), Path(temp, "b.png")
+            one.write_bytes(a)
+            two.write_bytes(b)
+            return same_picture(one, two)
+
+    def test_metadata_does_not_count(self):
+        self.assertTrue(self.same(png([[0, 9]]), png([[0, 9]], note="made on Friday")))
+
+    def test_one_pixel_or_a_different_shape_does(self):
+        self.assertFalse(self.same(png([[0, 9]]), png([[0, 8]])))
+        self.assertFalse(self.same(png([[0, 9]]), png([[0], [9]])))
+
+    def test_file_that_is_not_a_png(self):
+        self.assertFalse(self.same(png([[0]]), b"not a picture"))
+
+
+if __name__ == "__main__":
+    unittest.main()
