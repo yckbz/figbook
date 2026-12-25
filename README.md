@@ -66,7 +66,7 @@ python3 fig.py export
 - Whether the method in a README is right. Read that line when you keep a figure.
 - Whether numbers were typed into the plotting script instead of coming from the plot data.
 - Whether raw data on a server changed or disappeared. Only the path is recorded.
-- Whether a path is hidden if a script glues it together from pieces. Search the package for your user name before you submit it.
+- Whether every internal path is hidden. Absolute paths and the server names in front of them are replaced, but not a path that a script glues together from pieces, a Windows network path (`\\server\share`) or a server name on its own. Search the package for your user name and servers before you submit it.
 
 ## Development
 
@@ -83,7 +83,8 @@ python3 -m unittest discover -s tests -t .
 | `redraw.py` | check a figure by redrawing it |
 | `save.py`, `history.py` | keep figures and their versions |
 | `export.py`, `tables.py`, `xlsx.py` | build the submission package |
-| `privacy.py`, `png.py`, `project.py` | hide paths, compare pictures, find the project |
+| `privacy.py`, `png.py` | hide paths, compare pictures |
+| `project.py`, `textfile.py` | find the project, read text in any usual encoding |
 | `cli.py` | the command line |
 
 To support another data format, add a reader to `_READERS` in `tables.py`. To add a README field, add it to `FIELDS` in `record.py`.

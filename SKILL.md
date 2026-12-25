@@ -20,7 +20,7 @@ The tool is `python3 "${CLAUDE_SKILL_DIR}/fig.py"`, written `fig.py` below. Run 
 
 Only when the user says so ("keep this one", "留下", "就用这个"). In the draft folder:
 
-1. Split the work into two scripts if one does both: extraction (raw data → plot data, may need a server) and plotting (reads only files in this folder). Save the plot data as `.csv`, or as `.dat` whose last comment line holds the column names and nothing else. Fix random seeds, or store the jittered or embedded coordinates in the plot data.
+1. Split the work into two scripts if one does both: extraction (raw data → plot data, may need a server) and plotting (reads only files in this folder). Save the plot data as `.csv`, or as `.dat` whose comment line right above the data holds the column names and nothing else. Fix random seeds, or store the jittered or embedded coordinates in the plot data.
 2. Write `README.md` as described below.
 3. Run `fig.py save fig-draft/<name> --to <figure folder> -m "<what is new>"`. `--to` is the folder of this one figure, not its parent. Use the place where the project already keeps figures, otherwise `figures/<name>`. Folder names carry no figure numbers.
 4. If the user gave a figure number, set its line in `figures.txt`.
@@ -47,7 +47,7 @@ One block per plotting script. Only origin and method: no results, interpretatio
 
 - **Figure**: picture names without suffix; several if one script draws several.
 - **Raw data**: machine and full path. Never copy raw data into the folder.
-- **Plot data**: every file the plotting script reads, helper modules included. Names with spaces go in backticks.
+- **Plot data**: every file the plotting script reads, helper modules included. Names with spaces or brackets go in backticks.
 - **Method**: filters with counts before and after, what n counts, what centre and error bars show, tests, smoothing, normalisation, units. Take this from the code that ran, not from memory.
 - **Redraw**: runs inside the folder. If plain `python` lacks the packages, use the full path of the right one. For hand-made figures write `none (assembled in Illustrator)`.
 - Optional: **Model** (which model or checkpoint each name in the figure stands for), **Extraction**, **Environment**.
