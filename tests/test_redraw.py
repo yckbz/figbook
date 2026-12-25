@@ -35,6 +35,19 @@ class Check(unittest.TestCase):
         self.assertTrue((self.compare / "curve.png").is_file())
         self.assertIn(str(self.compare / "curve.png"), problem)
 
+    def test_format_that_the_script_does_not_draw(self):
+        make_figure(self.folder)
+        (self.folder / "curve.pdf").write_text("drawn some other day")
+        [problem] = self.check()
+        self.assertIn("curve.pdf is not drawn by the redraw command", problem)
+
+    def test_redrawn_pictures_can_be_collected(self):
+        make_figure(self.folder)
+        (self.folder / "plot.py").write_text(script(extra="open('curve.svg', 'w').write('new')\n"))
+        [figure] = read_figures(self.folder)
+        self.assertEqual(check(figure, self.compare, self.root / "drawn"), [])
+        self.assertEqual(sorted(p.name for p in (self.root / "drawn").iterdir()), ["curve.png", "curve.svg"])
+
     def test_script_that_reads_outside_data_is_named_with_its_line(self):
         make_figure(self.folder)
         outside = self.root / "deep/er/points.csv"

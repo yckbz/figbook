@@ -5,26 +5,47 @@ import os
 import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import List
+from typing import List, Optional, Sequence
 
 from .png import same_picture
 from .privacy import hide_paths, outside_paths
+from .project import DRAFTS, make_drafts_folder
 from .record import REQUIRED, Figure, field_label, is_inside
 from .tables import is_table, read_table
 
 
-def check(figure: Figure, compare: Path) -> List[str]:
+def check_all(root: Path, figures: Sequence[Figure], drawn: Optional[Path] = None) -> List[str]:
+    """Check several figures at once. Each problem says which folder it is about.
+
+    With `drawn`, the freshly drawn pictures are collected there under the path of their folder.
+    """
+    def problems_of(figure: Figure) -> List[str]:
+        where = Path(os.path.relpath(figure.folder, root)).as_posix()
+        compare = root / DRAFTS / "redrawn" / where.replace("/", "_")
+        return [f"{where}: {problem}" for problem in check(figure, compare, drawn and drawn / where)]
+
+    shutil.rmtree(root / DRAFTS / "redrawn", ignore_errors=True)       # from an earlier check
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        problems = [problem for found in pool.map(problems_of, figures) for problem in found]
+    if (root / DRAFTS).is_dir():
+        make_drafts_folder(root)
+    return problems
+
+
+def check(figure: Figure, compare: Path, drawn: Optional[Path] = None) -> List[str]:
     """Everything that keeps this figure from being reproducible; empty when all is well.
 
     A redrawn picture that differs is left in the folder `compare` for the user to look at.
+    With `drawn`, all redrawn pictures are copied there.
     """
     problems = _incomplete(figure)
     if problems:
         return problems             # a redraw would only repeat these in a less readable way
     problems = _unclear_tables(figure)
     if figure.command:
-        problems += _redraw(figure, compare)
+        problems += _redraw(figure, compare, drawn)
     return problems
 
 
@@ -71,7 +92,7 @@ def _unclear_tables(figure: Figure) -> List[str]:
     return [f"{name} {table.problem}" for name, table in tables.items() if table.problem]
 
 
-def _redraw(figure: Figure, compare: Path) -> List[str]:
+def _redraw(figure: Figure, compare: Path, drawn: Optional[Path]) -> List[str]:
     with tempfile.TemporaryDirectory(prefix="figbook-") as temp:
         workspace = Path(temp)
         stage(figure, workspace, figure.scripts + figure.data)
@@ -80,18 +101,30 @@ def _redraw(figure: Figure, compare: Path) -> List[str]:
         error = _run(figure.command or "", workspace)
         if error:
             return ["\n".join([f"redraw failed: {error}", *_hints(figure, error)])]
-        problems = []
-        for picture in figure.pictures:
-            kept, redrawn = figure.folder / f"{picture}.png", workspace / f"{picture}.png"
-            if not redrawn.is_file():
-                problems.append(f"the redraw command does not draw {picture}.png")
-            elif not same_picture(kept, redrawn):
-                shown = compare / f"{picture}.png"
-                shown.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(redrawn, shown)
-                problems.append(f"{picture} differs from what its script draws now\n"
-                                f"  kept:    {kept}\n  redrawn: {shown}")
+        problems = [problem for picture in figure.pictures
+                    for problem in _compare(figure, picture, workspace, compare)]
+        for name in Figure(workspace, figure.fields).files if drawn else []:
+            if name not in figure.scripts + figure.data:
+                _copy(workspace / name, drawn / name)
         return problems
+
+
+def _compare(figure: Figure, picture: str, workspace: Path, compare: Path) -> List[str]:
+    """Only PNG files can be compared, so every other format must at least come from the script."""
+    problems = [f"{name} is not drawn by the redraw command, so it may be out of date: "
+                "let the script write it, or delete it"
+                for name in figure.picture_files(picture) if not (workspace / name).is_file()]
+    kept, redrawn = figure.folder / f"{picture}.png", workspace / f"{picture}.png"
+    if redrawn.is_file() and not same_picture(kept, redrawn):
+        _copy(redrawn, compare / f"{picture}.png")
+        problems.append(f"{picture} differs from what its script draws now\n"
+                        f"  kept:    {kept}\n  redrawn: {compare / picture}.png")
+    return problems
+
+
+def _copy(source: Path, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
 
 
 def _run(command: str, folder: Path) -> str:
