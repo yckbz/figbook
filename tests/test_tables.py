@@ -1,8 +1,10 @@
+import random
+import re
 import tempfile
 import unittest
 from pathlib import Path
 
-from figbook.tables import is_table, read_table
+from figbook.tables import is_number, is_table, read_table
 
 
 class ReadTable(unittest.TestCase):
@@ -18,6 +20,104 @@ class ReadTable(unittest.TestCase):
         self.assertEqual(table.rows, [["c1", "0.5", "0.4"], ["c2", "+1e-3", "nan"]])
         self.assertEqual(table.notes, ["150 configurations, 300 K"])
         self.assertIsNone(table.problem)
+
+    def test_comment_that_announces_the_names(self):
+        for name, comment, row in (
+                ("a.dat", "# columns: x y", "1 2"), ("a.dat", "# Columns : x, y", "1 2"),
+                ("a.dat", "# 列名：x y", "1 2"), ("a.csv", "# columns: x,y", "1,2"),
+                ("a.csv", "# columns: x,y", "c1,2"), ("a.tsv", "# column: x\ty", "1\t2")):
+            with self.subTest(comment):
+                table = self.read(name, f"# 300 K\n{comment}\n{row}\n")
+                self.assertEqual((table.columns, len(table.rows)), (["x", "y"], 1))
+                self.assertEqual((table.notes, table.problem), (["300 K"], None))
+
+    def test_announced_names_must_fit_the_columns(self):
+        for comment in ("columns: x y", "columns:", "columns: see the README file"):
+            table = self.read("a.dat", f"# {comment}\n1 2 3\n")
+            self.assertIn("just the 3 names", table.problem)
+            self.assertEqual(table.notes, [comment])
+        table = self.read("a.csv", "# columns: see README\ngene,n\nA,1\n")
+        self.assertEqual((table.columns, table.notes), (["gene", "n"], ["columns: see README"]))
+
+    def test_announced_names_do_not_depend_on_the_number_of_rows(self):
+        for name, comment, d in (("a.csv", "columns:id,value", ","), ("a.csv", "columns: sample id,value", ","),
+                                 ("a.tsv", "列名：编号\t值", "\t"), ("a.dat", "columns: id value", " ")):
+            for count in (1, 2, 100):
+                with self.subTest(comment=comment, count=count):
+                    rows = [[f"c{i}", str(i)] for i in range(count)]
+                    table = self.read(name, f"# {comment}\n" + "".join(d.join(row) + "\n" for row in rows))
+                    self.assertEqual((table.rows, table.notes, table.problem), (rows, [], None))
+                    self.assertEqual(table.columns, re.split("[:：] ?", comment)[1].split(d))
+
+    def test_header_row_below_a_comment_that_explains_it(self):
+        """The comment stays a note; no row of names ends up in the data."""
+        for name, comment, header, row in (
+                ("a.dat", "columns: time temperature", "t T", "1 2"), ("a.dat", "time temperature", "t T", "1 2"),
+                ("a.dat", "sample energy", "Sample E", "c1 2"), ("a.csv", "columns: sample,energy", "sample,E", "c1,2"),
+                ("a.dat", "columns: time, temperature", "t,T", "1,2"),
+                ("a.txt", "列名：时间 温度", "t T", "1 2"), ("a.csv", "columns: time,temperature", "t,T", "1,2"),
+                ("a.tsv", "column: time\ttemperature", "t\tT", "1\t2")):
+            with self.subTest(name=name, header=header):
+                table = self.read(name, f"# {comment}\n{header}\n{row}\n{row}\n")
+                cells = [line.replace(",", " ").split() for line in (header, row)]
+                self.assertEqual((table.columns, table.rows), (cells[0], [cells[1]] * 2))
+                self.assertEqual((table.notes, table.problem), ([comment], None))
+
+    def test_names_in_two_places_are_reported_when_the_file_does_not_tell(self):
+        for name, text in (("a.dat", "# conf E\nc1 failed\nc2 1.2\n"), ("a.dat", "# sample energy\nname E\nc2 1.2\n"),
+                           ("a.csv", "# columns: conf,E,q\nc1,failed,0.5\nc2,1.2,NA\n"),
+                           ("a.dat", "# surface E\nsurface 2\nbulk 3\n"), ("a.dat", "# surface E\nSurface 2\n"),
+                           ("a.csv", "# surface,E\nsurface,2\nbulk,3\n"),
+                           ("a.dat", "# gene year year\ngene 2019 2020\nA 1 2\n"),
+                           ("a.csv", "# columns: gene,year,year\ngene,2019,2020\nA,1,2\n")):
+            with self.subTest(text):
+                table, lines = self.read(name, text), text.replace(",", " ").splitlines()
+                self.assertIn(f'has a first row, "{lines[1]}", that can be data or column names', table.problem)
+                self.assertEqual(table.rows, [line.split() for line in lines[1:]])
+
+    def test_following_the_advice_solves_it(self):
+        for name, text, columns, count in (
+                ("a.dat", "# conf E\nc1 nan\nc2 1.2\n", ["conf", "E"], 2),
+                ("a.dat", "# surface_type E\nsurface 2\nbulk 3\n", ["surface_type", "E"], 2),
+                ("a.csv", "gene,2019,2020\nA,1,2\n", ["gene", "2019", "2020"], 1),
+                ("a.dat", "# gene 2019 2020\nA 1 2\n", ["gene", "2019", "2020"], 1)):
+            with self.subTest(text):
+                table = self.read(name, text)
+                self.assertEqual((table.columns, len(table.rows), table.problem), (columns, count, None))
+
+    def test_value_like_a_column_name_further_down_is_data(self):
+        table = self.read("a.dat", "# surface E\nbulk 3\nsurface 2\n")
+        self.assertEqual((table.rows, table.problem), ([["bulk", "3"], ["surface", "2"]], None))
+
+    def test_no_number_drops_out_without_a_word(self):
+        """Whatever stands in the rows under a comment with the names, even the names themselves."""
+        pick = random.Random(1)
+        cells = ["t", "gene", "c1", "failed", "NA", "-", "nan", "<1", "1", "2.5", "-3", "2019", "1e-3"]
+        for _ in range(3000):
+            name, d, start = pick.choice([("a.dat", " ", ""), ("a.dat", " ", "columns: "), ("a.csv", ",", "columns: ")])
+            width = pick.randint(1, 4)
+            names = [pick.choice(["t", "gene", "E", "2019"]) for _ in range(width)]
+            rows = [pick.choices(cells, k=width) for _ in range(pick.randint(1, 4))]
+            text = f"# {start}{d.join(names)}\n" + "".join(d.join(row) + "\n" for row in rows)
+            table = self.read(name, text)
+            if not table.problem:
+                kept, written = ([v for row in part for v in row if is_number(v)] for part in (table.rows, rows))
+                self.assertEqual(kept, written, text)
+
+    def test_first_row_with_a_missing_number_is_data(self):
+        for missing in ("nan", "NA", "n/a", "-", "<0.01", "≥ 5"):
+            for name, d in (("a.dat", " "), ("a.csv", ",")):
+                if d in missing:
+                    continue
+                table = self.read(name, f"# columns: conf{d}E\nc1{d}{missing}\nc2{d}1.2\n")
+                self.assertEqual((table.columns, table.rows[0], table.problem), (["conf", "E"], ["c1", missing], None))
+
+    def test_words_in_every_column_are_data_below_fitting_names(self):
+        table = self.read("a.dat", "# conf state\nc1 failed\nc2 converged\n")
+        self.assertEqual((table.columns, len(table.rows), table.problem), (["conf", "state"], 2, None))
+
+    def test_commas_between_and_inside_names(self):
+        self.assertEqual(self.read("a.dat", "# x, F(x,y), z\n1 2 3\n").columns, ["x", "F(x,y)", "z"])
 
     def test_dat_with_extra_words_after_the_names_is_reported(self):
         table = self.read("a.dat", "# run t AB   (state: see script)\nw0 0.5 10\n")
@@ -56,6 +156,7 @@ class ReadTable(unittest.TestCase):
         self.assertEqual(table.rows, [["1", "2"], ["3", "4"]])
         self.assertIn("has no column names", table.problem)
         self.assertIn("has no column names", self.read("a.csv", "# made on Friday\n1,2\n").problem)
+        self.assertIn("has no column names", self.read("a.csv", "#\n1\n2\n").problem)
 
     def test_numbers_among_the_names_of_a_csv(self):
         for comment in ("expression by year", "300 K, 1 bar, dry"):
@@ -97,6 +198,8 @@ class ReadTable(unittest.TestCase):
     def test_empty_tables_are_reported(self):
         self.assertEqual(self.read("a.dat", "# x y\n").problem, "has no data")
         self.assertEqual(self.read("a.csv", "x,y\n").problem, "has no data")
+        self.assertEqual(self.read("a.csv", "# columns: x,y\nx,y\n").problem, "has no data")
+        self.assertEqual(self.read("a.dat", "# x y\nx y\n").problem, "has no data")
         self.assertEqual(self.read("a.csv", "").problem, "has no data")
         self.assertIn("has no column names", self.read("genes.txt", "TP53\nBRCA1\n").problem)
 

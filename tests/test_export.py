@@ -162,6 +162,34 @@ class Export(unittest.TestCase):
         self.assertEqual(export(self.root, self.target).notices, [
             'source_data/Fig1.xlsx, sheet "a p": column "p" is stored as text because of "<0.001"'])
 
+    def test_comment_about_the_header_row_stays_a_note(self):
+        tables = {"t.dat": "# columns: time temperature\nt T\n1 2\n",
+                  "n.csv": "# columns: sample,energy\nsample,E\nc1,2\n",
+                  "i.csv": "# columns:id,value\nc1,2\nc2,3\n"}
+        folder = make_figure(self.root / "a", **{"Plot data": ", ".join(["points.csv", *tables])})
+        for name, content in tables.items():
+            (folder / name).write_text(content, encoding="utf-8")
+        self.numbers("Fig 1 = a/curve\n")
+        self.assertEqual(export(self.root, self.target).notices, [])
+        book = read_workbook(self.target / "source_data/Fig1.xlsx")
+        self.assertEqual(book["t"], [{"A": "t", "B": "T"}, {"A": 1, "B": 2}])
+        self.assertEqual(book["n"], [{"A": "sample", "B": "E"}, {"A": "c1", "B": 2}])
+        self.assertEqual(book["i"], [{"A": "id", "B": "value"}, {"A": "c1", "B": 2}, {"A": "c2", "B": 3}])
+        notes = {row["C"]: row.get("D") for row in book["Contents"][1:]}
+        self.assertEqual([notes[name] for name in tables],
+                         ["columns: time temperature", "columns: sample,energy", None])
+
+    def test_rows_that_may_be_data_or_names_stop_the_export(self):
+        folder = make_figure(self.root / "a", **{"Plot data": "points.csv s.dat e.csv"})
+        (folder / "s.dat").write_text("# surface E\nsurface 2\nbulk 3\n")
+        (folder / "e.csv").write_text("# columns: x,y\nx,y\n")
+        self.numbers("Fig 1 = a/curve\n")
+        with self.assertRaises(FigError) as caught:
+            export(self.root, self.target)
+        self.assertIn('s.dat has a first row, "surface 2", that can be data or column names', str(caught.exception))
+        self.assertIn("e.csv has no data", str(caught.exception))
+        self.assertFalse(self.target.exists())
+
     def test_table_too_long_for_excel_becomes_csv(self):
         make_figure(self.root / "a")
         self.numbers("Fig 1a = a/curve\n")

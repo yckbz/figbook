@@ -20,7 +20,7 @@ The tool is `python3 "${CLAUDE_SKILL_DIR}/fig.py"`, written `fig.py` below. Run 
 
 Only when the user says so ("keep this one", "留下", "就用这个"). In the draft folder:
 
-1. Split the work into two scripts if one does both: extraction (raw data → plot data, may need a server) and plotting (reads only files in this folder). Save the plot data as `.csv`, or as `.dat` whose comment line right above the data holds the column names and nothing else. Fix random seeds, or store the jittered or embedded coordinates in the plot data.
+1. Split the work into two scripts if one does both: extraction (raw data → plot data, may need a server) and plotting (reads only files in this folder). Save the plot data as `.csv` with the column names in the first row, or as `.dat` with the column names and nothing else in the comment line right above the data (`# x y` or `# columns: x y`). Write the names in one of these places only, never in both. Fix random seeds, or store the jittered or embedded coordinates in the plot data.
 2. Write `README.md` as described below.
 3. Run `fig.py save fig-draft/<name> --to <figure folder> -m "<what is new>"`. `--to` is the folder of this one figure, not its parent. Use the place where the project already keeps figures, otherwise `figures/<name>`. Folder names carry no figure numbers.
 4. If the user gave a figure number, set its line in `figures.txt`.
