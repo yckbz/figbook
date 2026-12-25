@@ -92,6 +92,18 @@ def find_entries(root: Path, folder: Path) -> List[Entry]:
     return [entry for entry in read_numbers(root)[0] if entry.picture in pictures]
 
 
+def find_number(root: Path, label: str) -> Entry:
+    """The entry for a label in any spelling; one panel is enough to find a picture with several.
+    Raises LookupError with a message for the user."""
+    entries, _ = read_numbers(root)
+    wanted = set(_slots(Entry(0, *_split_label(label), "")))
+    for entry in entries:
+        if wanted <= set(_slots(entry)):
+            return entry
+    known = ", ".join(entry.label for entry in entries) or "nothing yet"
+    raise LookupError(f"{label} is neither a figure folder nor a number in {NUMBERS} (it has {known})")
+
+
 def _split_label(label: str) -> Tuple[str, str]:
     label = " ".join(label.split())
     match = _LABEL.match(label)

@@ -28,6 +28,8 @@ def save(root: Path, source: Path, target: Path, note: str = "") -> Saved:
     They are the same folder when a figure is saved where it is. Nothing in `target` changes unless
     every check passes.
     """
+    if not source.is_dir():
+        raise FigError(f"there is no folder {source}")
     _require_figure_folder(root, target)
     figures = read_figures(source)
     if not figures:
@@ -58,7 +60,8 @@ def _require_figure_folder(root: Path, folder: Path) -> None:
     if is_draft(root, folder):
         raise FigError(f"{folder} is in {DRAFTS}/. Say where the figure belongs: --to <folder>")
     if root not in folder.parents:
-        raise FigError(f"{folder} is not a folder inside the project {root}")
+        raise FigError(f"{folder} is not a folder inside the project {root}. "
+                       "Run this from the top folder of the project")
 
 
 def _replace(history: History, source: Path, target: Path, figures: List[Figure], names: List[str]) -> None:
