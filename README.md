@@ -75,8 +75,6 @@ python3 fig.py export
 python3 -m unittest discover -s tests -t .
 ```
 
-[docs/design.md](docs/design.md) explains the design and what was left out on purpose.
-
 | Module | Job |
 |---|---|
 | `record.py` | read figure READMEs |
