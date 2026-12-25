@@ -20,7 +20,7 @@ import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional
 
 README = "README.md"
 
@@ -127,6 +127,11 @@ def read_figures(folder: Path) -> List[Figure]:
     if not path.is_file():
         return []
     return [Figure(folder, fields) for fields in _parse(path.read_text(encoding="utf-8"))]
+
+
+def folder_files(figures: Iterable[Figure]) -> List[str]:
+    """Every file that belongs to these blocks, each one once."""
+    return list(dict.fromkeys(name for figure in figures for name in figure.files))
 
 
 def field_label(key: str) -> str:

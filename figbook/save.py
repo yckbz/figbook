@@ -10,7 +10,7 @@ from . import FigError
 from .history import History, Version
 from .numbering import find_entries
 from .project import DRAFTS, is_draft, make_drafts_folder
-from .record import README, TEMPLATE, Figure, read_figures
+from .record import README, TEMPLATE, Figure, folder_files, read_figures
 from .redraw import check_all
 
 
@@ -37,7 +37,7 @@ def save(root: Path, source: Path, target: Path, note: str = "") -> Saved:
         raise FigError("not saved, the figure folder was left as it is\n" + "\n".join(problems))
 
     history = History(root)
-    names = list(dict.fromkeys(name for figure in figures for name in figure.files))
+    names = folder_files(figures)
     if source != target:
         _replace(history, source, target, figures, names)
     changed = history.save(target, names, note or "saved")
@@ -66,7 +66,7 @@ def _replace(history: History, source: Path, target: Path, figures: List[Figure]
     # Pictures in formats that the new version no longer has would show the old state
     stale = [name for figure in figures for picture in figure.pictures
              for name in Figure(target, figure.fields).picture_files(picture) if name not in names]
-    known = [name for figure in read_figures(target) for name in figure.files]
+    known = folder_files(read_figures(target))
     present = [name for name in dict.fromkeys(known + names + stale) if (target / name).is_file()]
     if present:
         history.save(target, present, "before it was replaced")
