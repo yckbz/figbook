@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence
 
+from . import first_few
 from .history import History
 from .png import same_picture, software_change
 from .privacy import hide_paths_in_bytes, outside_paths
@@ -58,8 +59,9 @@ def check_all(root: Path, figures: Sequence[Figure], kept_in: Optional[Path] = N
 
 def _explain(aged: Dict[str, str]) -> str:
     changes = "; ".join(sorted(set(filter(None, aged.values())))) or "plotting software or fonts"
-    return (f"the software on this computer draws {len(aged)} of the pictures differently ({changes}). Their scripts, "
-            f"data and pictures are as they were when they passed the check, so the kept pictures stay: {', '.join(aged)}")
+    return (f"{len(aged)} picture{'s' * (len(aged) > 1)} would look a little different if drawn again, because of the "
+            f"software on this computer ({changes}). Nothing else changed since the check, so what you kept stays: "
+            + first_few(list(aged)))
 
 
 def check(figure: Figure, compare: Path, passed_before: Callable[[], bool] = lambda: False,
@@ -163,7 +165,10 @@ def _leave(figure: Figure, picture: str, change: str, workspace: Path, compare: 
     _copy(workspace / f"{picture}.png", redrawn)
     lines = [f"{picture} differs from what its script draws now",
              f"  kept:    {figure.folder / picture}.png", f"  redrawn: {redrawn}"]
-    return "\n".join(lines + ([f"  drawn by {change}: this alone can be the reason"] if change else []))
+    if change:
+        lines.append(f"  The software changed as well ({change}), which alters every picture a little. But no saved "
+                     "version has exactly these files, so it may not be the only reason")
+    return "\n".join(lines)
 
 
 def _copy(source: Path, target: Path) -> None:

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
 
-from . import FigError
+from . import FigError, first_few
 from .history import History
 from .names import internal_names, mentions
 from .numbering import Entry, file_tag, find_figure, read_numbers
@@ -223,11 +223,11 @@ def _notices(items: List[Item], target: Path) -> List[str]:
                 chinese.append(where)
             for name, line in mentions(names, text):
                 places.setdefault(name, []).append(f"{where} line {line}")
-    notices += [f'"{name}" may be the name of a server or account: ' + ", ".join(found[:3])
-                + (f", and {len(found) - 3} more" if len(found) > 3 else "") for name, found in sorted(places.items())]
+    notices += [f'"{name}" may be the name of a server or account: {first_few(found)}'
+                for name, found in sorted(places.items())]
     if chinese:
         notices.append(f"{len(chinese)} files contain Chinese text, which journals may want in English: "
-                       + ", ".join(chinese[:3]) + (", ..." if len(chinese) > 3 else ""))
+                       + first_few(chinese))
     return notices
 
 

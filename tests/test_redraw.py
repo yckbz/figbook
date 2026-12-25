@@ -41,7 +41,8 @@ class Check(unittest.TestCase):
         with upgrade():
             [problem] = self.check()
         self.assertIn("curve differs from what its script draws now", problem)
-        self.assertIn("drawn by Plotlib 3.9, now Plotlib 3.11", problem)
+        self.assertIn("(Plotlib 3.9, now Plotlib 3.11)", problem)
+        self.assertIn("may not be the only reason", problem)
 
     def test_format_that_the_script_does_not_draw(self):
         make_figure(self.folder)

@@ -29,7 +29,7 @@ Only when the user says so ("keep this one", "留下", "就用这个"). In the d
 `save` redraws the figure in an empty folder from the listed files alone and compares the result. Nothing is written to the figure folder unless that works. When it does not:
 
 - **Redraw failed**: follow the hint. Usually a file is missing under "Plot data", or the script reads something outside the folder; copy the needed numbers into the plot data.
-- **The picture differs**: show the user both files named in the message and ask which one is right. Do not decide this yourself. If the message names a change of software, mention that this alone alters every picture a little. If it is the redrawn one, run the script in the draft folder and save again.
+- **The picture differs**: show the user both files named in the message and ask which one is right. Do not decide this yourself. If the message names a change of software, say that it alters every picture a little but may not be the only reason. If it is the redrawn one, run the script in the draft folder and save again.
 
 ## README
 
