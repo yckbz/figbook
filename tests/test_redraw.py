@@ -79,6 +79,11 @@ class Check(unittest.TestCase):
         [problem] = self.check()
         self.assertIn("NameError: name 'adata' is not defined", problem)
 
+    def test_unknown_program(self):
+        make_figure(self.folder, Redraw="no-such-python plot.py")
+        [problem] = self.check()
+        self.assertIn("write the full path of the program", problem)
+
     def test_empty_fields_and_missing_files_are_listed_together(self):
         problems = self.problems(Method=None, **{"Plot data": "points.csv lost.csv ../b/c.csv", "Figure": "curve map"})
         self.assertEqual(len(problems), 4)

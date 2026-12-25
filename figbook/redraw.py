@@ -133,7 +133,10 @@ def _run(command: str, folder: Path) -> str:
     if done.returncode == 0:
         return ""
     lines = done.stderr.decode("utf-8", errors="replace").strip().splitlines()
-    return lines[-1].strip() if lines else f"exit code {done.returncode}"
+    error = lines[-1].strip() if lines else f"exit code {done.returncode}"
+    if done.returncode == 127:      # what shells return for an unknown program
+        error += " (write the full path of the program in the redraw command)"
+    return error
 
 
 def _hints(figure: Figure, error: str) -> List[str]:
