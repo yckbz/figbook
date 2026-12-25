@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from figbook.numbering import find_figure, labels_in, read_numbers
+from figbook.numbering import find_entries, find_figure, read_numbers
 from figbook.project import find_root
 
 
@@ -45,7 +45,7 @@ class Numbering(unittest.TestCase):
         [first, second], _ = self.numbers("Fig 1 = co/fes/m2/pair\nFig 2 = co/fes/other\n")
         self.assertEqual(find_figure(self.root, first).command, "python p.py")
         self.assertEqual(find_figure(self.root, second).pictures, ["other"])
-        self.assertEqual(labels_in(self.root, self.root / "co/fes"), ["Fig 1", "Fig 2"])
+        self.assertEqual(find_entries(self.root, self.root / "co/fes"), [first, second])
 
     def test_unregistered_picture_says_what_is_missing(self):
         self.folder("a", "- Figure: x\n")

@@ -85,10 +85,10 @@ def find_figure(root: Path, entry: Entry) -> Figure:
                       f'({readme} has no "- {FIELDS["figure"][0]}: {name}")')
 
 
-def labels_in(root: Path, folder: Path) -> List[str]:
-    """The figure numbers used by the pictures of one folder."""
+def find_entries(root: Path, folder: Path) -> List[Entry]:
+    """The entries whose pictures are in one figure folder."""
     pictures = {os.path.relpath(folder / p, root) for f in read_figures(folder) for p in f.pictures}
-    return [e.label for e in read_numbers(root)[0] if e.picture in pictures]
+    return [entry for entry in read_numbers(root)[0] if entry.picture in pictures]
 
 
 def _split_label(label: str) -> Tuple[str, str]:

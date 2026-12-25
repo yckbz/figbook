@@ -37,6 +37,14 @@ FIELDS = {
 }
 REQUIRED = ("figure", "raw", "data", "method", "redraw")
 
+TEMPLATE = """\
+- Figure: name of the picture without suffix
+- Raw data: machine and full path; only the path is recorded
+- Extraction: script that turns raw data into plot data (leave out if there is none)
+- Plot data: files the plotting script reads
+- Method: what was filtered, what n counts, what error bars show, ...
+- Redraw: python plot.py"""
+
 # In order of preference for submission
 PICTURE_SUFFIXES = (".pdf", ".svg", ".eps", ".tiff", ".tif", ".png", ".jpg", ".jpeg")
 
