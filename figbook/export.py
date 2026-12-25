@@ -24,7 +24,7 @@ from .numbering import Entry, file_tag, find_figure, read_numbers
 from .privacy import PLACEHOLDER, hide_paths
 from .project import NUMBERS
 from .record import FIELDS, README, Figure, folder_files, read_figures, split_command
-from .redraw import check_all, stage
+from .redraw import check_all, make_picture_folders, stage
 from .tables import Table, is_table, read_table
 from .xlsx import Sheet, sheet_names, write_workbook
 
@@ -121,6 +121,8 @@ def _write_code(item: Item, folder: Path) -> None:
     figure = item.figure
     folder.mkdir(parents=True)
     stage(figure, folder, [*figure.scripts, *figure.extractors, *figure.data])
+    for empty in make_picture_folders(figure, folder):
+        (empty / ".gitkeep").touch()        # git and some archives drop empty folders
     fields = {**figure.fields, "redraw": _portable_command(figure)}
     lines = [f"- {labels[0]}: {fields[key]}".replace("\n", "\n  ")
              for key, labels in FIELDS.items() if fields.get(key)]

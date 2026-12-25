@@ -9,7 +9,7 @@ from figbook import FigError
 from figbook.export import export
 from figbook.history import History
 
-from .drawing import make_figure, png, script
+from .drawing import draw, make_figure, png, readme, script
 from .reading import read_workbook
 
 
@@ -56,6 +56,19 @@ class Export(unittest.TestCase):
             self.target.rename(moved)
             subprocess.run([sys.executable, "plot.py"], cwd=moved / "code/Fig1", check=True)
             self.assertEqual((moved / "code/Fig1/curve.png").read_bytes(), (moved / "figures/Fig1.png").read_bytes())
+
+    def test_script_that_draws_into_a_subfolder_runs_from_the_package(self):
+        folder = self.root / "a"
+        (folder / "out").mkdir(parents=True)
+        (folder / "README.md").write_text(readme(Figure="out/curve"), encoding="utf-8")
+        (folder / "plot.py").write_text(script().replace("'curve.png'", "'out/curve.png'"), encoding="utf-8")
+        (folder / "points.csv").write_text("x,y\n1,2\n", encoding="utf-8")
+        draw(folder)
+        self.numbers("Fig 1 = a/out/curve\n")
+        export(self.root, self.target)
+        # Neither git nor every archive keeps empty folders
+        self.assertEqual([p.name for p in (self.target / "code/Fig1/out").iterdir()], [".gitkeep"])
+        subprocess.run([sys.executable, "plot.py"], cwd=self.target / "code/Fig1", check=True)
 
     def test_internal_paths_do_not_leave(self):
         folder = self.root / "a"

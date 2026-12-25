@@ -65,6 +65,14 @@ def stage(figure: Figure, target: Path, names: List[str]) -> None:
         copy.write_bytes(hide_paths_in_bytes((figure.folder / name).read_bytes()))
 
 
+def make_picture_folders(figure: Figure, target: Path) -> List[Path]:
+    """Create the folders that the script draws into. Returns those that did not exist."""
+    folders = [folder for folder in {(target / picture).parent for picture in figure.pictures} if not folder.is_dir()]
+    for folder in folders:
+        folder.mkdir(parents=True, exist_ok=True)
+    return folders
+
+
 def _incomplete(figure: Figure) -> List[str]:
     problems = [f'the README does not fill in "{field_label(key)}"' for key in REQUIRED if not figure[key]]
     for name in figure.data:
@@ -93,8 +101,7 @@ def _redraw(figure: Figure, compare: Path, drawn: Optional[Path]) -> List[str]:
     with tempfile.TemporaryDirectory(prefix="figbook-") as temp:
         workspace = Path(temp)
         stage(figure, workspace, figure.scripts + figure.data)
-        for picture in figure.pictures:
-            (workspace / picture).parent.mkdir(parents=True, exist_ok=True)
+        make_picture_folders(figure, workspace)
         error = _run(figure.command or "", workspace)
         if error:
             return ["\n".join([f"redraw failed: {error}", *_hints(figure, error)])]
