@@ -71,6 +71,39 @@ class Numbering(unittest.TestCase):
         with self.assertRaisesRegex(LookupError, "Fig 1c is neither .*it has Fig 1a,b, SI Fig 2"):
             find_number(self.root, "Fig 1c")
 
+    def test_common_ways_to_write_the_same_number(self):
+        spellings = {
+            "Fig 2b": ("Fig. 2B", "fig2b", "Figure 2b", "图 2b", "图2b"),
+            "SI Fig 2b": ("SI Figure 2b", "Supplementary Fig. 2b", "Suppl. Fig. 2b", "Fig. S2b", "FigureS2b",
+                          "Supplementary Figure S2b", "补充图 2b", "补充图2b", "图 S2b"),
+        }
+        for written in ("Fig 2b = x\nSI Fig 2b = y\n", "图 2b = x\n补充图 2b = y\n",
+                        "Figure 2b = x\nFig. S2b = y\n"):
+            [main, supplementary], problems = self.numbers(written)
+            self.assertEqual(problems, [])
+            for entry, label in ((main, "Fig 2b"), (supplementary, "SI Fig 2b")):
+                for spelling in (label, *spellings[label]):
+                    with self.subTest(written=written, spelling=spelling):
+                        self.assertEqual(find_number(self.root, spelling), entry)
+
+    def test_other_kinds_of_figures_stay_apart(self):
+        entries, problems = self.numbers("Fig 1 = a\nSI Fig 1 = b\nExtended Data Fig. 1 = c\nScheme 1 = d\n"
+                                         "附图 1 = e\nFig 1.1 = f\nFig 11 = g\nTable S1 = h\n")
+        self.assertEqual((len(entries), problems), (8, []))
+        for entry in entries:
+            self.assertEqual(find_number(self.root, entry.label), entry)
+        for unknown in ("ED Fig 1", "SI Fig 1.1", "Table 1", "Fig S11"):
+            with self.assertRaisesRegex(LookupError, "is neither"):
+                find_number(self.root, unknown)
+
+    def test_two_series_of_numbers_in_one_table(self):
+        """A paper and a thesis, for example. Nothing is guessed when a label fits both."""
+        entries, problems = self.numbers("Fig 1 = paper/x\n图 1 = thesis/y\n")
+        self.assertEqual(([entry.tag for entry in entries], problems), (["Fig1", "图1"], []))
+        self.assertEqual([find_number(self.root, label) for label in ("Fig. 1", "图1")], entries)
+        with self.assertRaisesRegex(LookupError, "Figure 1 can be Fig 1 or 图 1 in figures.txt"):
+            find_number(self.root, "Figure 1")
+
     def test_unregistered_picture_says_what_is_missing(self):
         self.folder("a", "- Figure: x\n")
         [entry], _ = self.numbers("Fig 1 = a/y\n")

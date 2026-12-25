@@ -23,6 +23,11 @@ from .textfile import read_text
 # ("Graphical abstract") is a figure without panels.
 _LABEL = re.compile(r"^(?P<title>.*\d)\s*(?P<panels>[A-Za-z](?:\s*[,，–-]?\s*[A-Za-z])*)?$")
 
+# The usual ways to write a figure or supplementary figure. Any other title, such as "Extended Data
+# Fig. 1", only equals itself.
+_TITLE = re.compile(r"^(?P<supplementary>SI|Supp(?:l(?:ement(?:ary|al))?)?\.?|补充)?\s*"
+                    r"(?:Fig(?:ure|\.)?|图)\s*(?P<s>S(?=\d))?(?P<number>\d.*)$", re.IGNORECASE)
+
 
 @dataclass(frozen=True)
 class Entry:
@@ -69,11 +74,12 @@ def read_numbers(root: Path) -> Tuple[List[Entry], List[str]]:
             problems.append(f'{NUMBERS} line {number} is not "number = path of the picture": {raw.strip()}')
             continue
         entry = Entry(number, *_split_label(label), os.path.normpath(drop_picture_suffix(picture)))
-        clash = next((taken[slot] for slot in _slots(entry) if slot in taken), None)
+        slots = _slots(entry.title, entry.panels)
+        clash = next((taken[slot] for slot in slots if slot in taken), None)
         if clash:
             problems.append(f"{NUMBERS} line {number}: {entry.label} is already used on line {clash}")
             continue
-        taken.update(dict.fromkeys(_slots(entry), number))
+        taken.update(dict.fromkeys(slots, number))
         entries.append(entry)
     return entries, problems
 
@@ -102,10 +108,14 @@ def find_number(root: Path, label: str) -> Entry:
     """The entry for a label in any spelling; one panel is enough to find a picture with several.
     Raises LookupError with a message for the user."""
     entries, _ = read_numbers(root)
-    wanted = set(_slots(Entry(0, *_split_label(label), "")))
-    for entry in entries:
-        if wanted <= set(_slots(entry)):
-            return entry
+    title, panels = _split_label(label)
+    for spelled in (str, _common_title):    # as it is in figures.txt, then in other usual ways
+        wanted = set(_slots(spelled(title), panels))
+        found = [e for e in entries if wanted <= set(_slots(spelled(e.title), e.panels))]
+        if len(found) > 1:
+            raise LookupError(f"{label} can be {' or '.join(e.label for e in found)} in {NUMBERS}; use one of these")
+        if found:
+            return found[0]
     known = ", ".join(entry.label for entry in entries) or "nothing yet"
     raise LookupError(f"{label} is neither a figure folder nor a number in {NUMBERS} (it has {known})")
 
@@ -123,7 +133,15 @@ def _expand(panels: str) -> str:
                   lambda m: "".join(map(chr, range(ord(m[1]), ord(m[2]) + 1))), panels)
 
 
-def _slots(entry: Entry) -> List[Tuple[str, str]]:
-    """What the entry occupies, independent of spelling: "Fig. 2A" and "fig 2a" are the same."""
-    title = file_tag(entry.title).lower()
-    return [(title, panel.lower()) for panel in entry.panels or [""]]
+def _slots(title: str, panels: str) -> List[Tuple[str, str]]:
+    """What a label occupies, independent of dots, spaces and case: "Fig. 2A" and "fig 2a" are the same."""
+    return [(file_tag(title).lower(), panel.lower()) for panel in panels or [""]]
+
+
+def _common_title(title: str) -> str:
+    """One title for those that usually mean the same: "Supplementary Fig. 3", "Fig S3" and "补充图 3"
+    are all "SI Fig 3". Only for looking up; figures.txt may tell "Fig 1" from "图 1"."""
+    match = _TITLE.match(title)
+    if not match:
+        return title
+    return ("SI Fig " if match["supplementary"] or match["s"] else "Fig ") + match["number"]
